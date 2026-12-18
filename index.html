@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Beads Designer</title>
-<meta name="description" content="Projektowanie wzorów z koralików: naszyjniki, wężyki szydełkowe i figurki 3D z podglądem na żywo.">
+<meta name="description" content="Projektowanie wzorów z koralików: naszyjniki, wężyki i figurki 3D z podglądem na żywo.">
 <meta name="theme-color" content="#f1eef4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141117" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -116,6 +116,12 @@
         <label class="field"><span>Na obwodzie</span><input id="tubeAround" type="number" min="3" max="16" step="1"></label>
         <label class="field"><span>Rzędów</span><input id="tubeRows" type="number" min="2" max="400" step="1"></label>
       </div>
+      <label class="field"><span>Technika</span>
+        <select id="tubeMethod">
+          <option value="crochet">Szydełkiem (bead crochet)</option>
+          <option value="needle">Igłą, bez szydełka</option>
+        </select>
+      </label>
       <div class="inline-action">
         <span>Powiel pierwsze</span>
         <input id="tubeRepeatLen" type="number" min="1" value="6" aria-label="Liczba powtarzanych rzędów">
@@ -123,7 +129,7 @@
         <button id="tubeRepeat" class="btn btn-small" type="button">Powiel</button>
       </div>
       <p class="hint">Ukośny pasek przerw na schemacie to szew spirali: na obwodzie mieści się pół koralika więcej, niż go nawlekasz, więc każdy rząd przesuwa się o pół koralika. Na wężyku tej przerwy nie ma.</p>
-      <details class="tips">
+      <details class="tips" id="tubeTipsCrochet">
         <summary>Jak zrobić wężyk szydełkowy</summary>
         <ol>
           <li><strong>Nawlekanie.</strong> Nawlecz na kordonek wszystkie koraliki według instrukcji — od góry listy. Pierwszy nawleczony koralik trafi na sam koniec wężyka, dlatego lista idzie od ostatniego rzędu.</li>
@@ -132,6 +138,16 @@
           <li><strong>Spirala.</strong> Pracujesz cały czas dookoła, bez zamykania rzędów — wężyk sam przesuwa się o pół koralika na okrążenie, jak na schemacie.</li>
           <li><strong>Koniec.</strong> Ostatnie okrążenie zrób bez koralików, żeby zamknąć brzeg. Zszyj oba końce wężyka albo doszyj zapięcie.</li>
           <li><strong>Pierwsze rzędy idą opornie</strong> — dopiero po kilku okrążeniach widać wężyk. Pomaga pręcik (np. ołówek) w środku na początku.</li>
+        </ol>
+      </details>
+      <details class="tips" id="tubeTipsNeedle">
+        <summary>Jak zrobić wężyk igłą (bez szydełka)</summary>
+        <ol>
+          <li><strong>Obwód.</strong> Najłatwiej przy 3–5 koralikach na obwodzie — wężyk na 4 koraliki to klasyk. Przy większym obwodzie też się da, ale trudniej utrzymać kształt.</li>
+          <li><strong>Kółko.</strong> Nawlecz koraliki okrążenia 1 (na 4 — cztery), zostaw ogonek i przejdź jeszcze raz przez pierwszy koralik, a potem przez pozostałe do ostatniego. Kółko załóż na wykałaczkę albo drut — trzyma kształt na początku.</li>
+          <li><strong>Każdy następny koralik.</strong> Nawlecz 1 koralik i przejdź igłą przez następny koralik okrążenia niżej. Dociągnij — nowy koralik wskoczy w szczelinę między dwoma koralikami poniżej. Tak dalej dookoła, bez zamykania okrążeń: wężyk sam układa się w spiralę przesuniętą o pół koralika.</li>
+          <li><strong>Kolory.</strong> Instrukcja podaje kolory okrążenie po okrążeniu, w kolejności dodawania. Ścieżka nici na schemacie pokazuje zygzak: nowy koralik → koralik okrążenia niżej → nowy koralik…</li>
+          <li><strong>Koniec.</strong> Przejdź nicią jeszcze raz przez koraliki ostatniego okrążenia, żeby je ściągnąć, zawiąż i schowaj nić w wężyku. Doszyj zapięcie albo zszyj końce w bransoletkę.</li>
         </ol>
       </details>
     </section>
@@ -165,13 +181,18 @@
         <span id="stitchRepeatUnit">rzędów</span>
         <button id="stitchRepeat" class="btn btn-small" type="button">Powiel</button>
       </div>
-      <h3 class="panel-subtitle panel-subtitle-gap">Ścieżka nici</h3>
+    </section>
+
+    <!-- Ścieżka nici: wspólna dla ściegów i wężyka. -->
+    <section class="panel" data-for="stitch tube">
+      <h2 class="panel-title">Ścieżka nici</h2>
       <label class="check"><input id="stitchThread" type="checkbox"> Pokaż na schemacie</label>
       <div class="inline-action" id="stitchThreadNav">
         <button id="threadPrev" class="btn btn-small" type="button" aria-label="Poprzedni rząd">◀</button>
         <span id="threadLabel" class="thread-label"></span>
         <button id="threadNext" class="btn btn-small" type="button" aria-label="Następny rząd">▶</button>
       </div>
+      <p class="thread-tip" id="stitchThreadTip" hidden></p>
       <p class="hint" id="stitchThreadHint"></p>
     </section>
 
@@ -202,8 +223,9 @@
       <div class="field-row">
         <label class="field"><span>Rodzaj</span><select id="extraKind"></select></label>
         <label class="field"><span id="extraSizeLabel">Koralików</span><input id="extraSize" type="number" min="2" max="16" value="4"></label>
+        <label class="field" id="extraWidthField" hidden><span>Szerokość (oczek)</span><input id="extraWidth" type="number" min="1" max="7" step="2" value="1"></label>
       </div>
-      <p class="hint">Wybierz narzędzie motywu na pasku i stuknij koralik figurki — na schemacie albo w podglądzie 3D. Dodatek doczepi się w aktualnym kolorze; stuknij jeszcze raz, żeby go usunąć. Pętelka to kółko z koralików, pasek z oczek — płaskie uszko albo płetwa z kwadratowych oczek.</p>
+      <p class="hint">Wybierz narzędzie motywu na pasku i stuknij koralik figurki — na schemacie albo w podglądzie 3D. Dodatek doczepi się w aktualnym kolorze; stuknij jeszcze raz, żeby go usunąć. Pętelka to kółko z koralików, pasek z oczek — płaskie uszko albo płetwa z kwadratowych oczek; szerokość 3 albo 5 daje szeroką płetwę czy ucho.</p>
       <h3 class="panel-subtitle panel-subtitle-gap">Krok po kroku</h3>
       <div class="inline-action">
         <span>Pokaż w 3D do oczka</span>

@@ -284,3 +284,48 @@ test('podpowiedź do oczka: końcówka A przez koraliki, które już są, B na k
   assert.ok(tip.includes(`ostatni nowy koralik, nr ${st.added.at(-1) + 1}`));
   assert.match(ballThreadTip(p.ball, s.steps.length - 1, runText, pl), /ostatnie oczko/);
 });
+
+import { stripBeads, stripLength, stripWidth, extraBadge } from '../js/ball.js';
+
+test('szeroki pasek z oczek: siatka RAW w×n, każdy koralik raz, lustro w pasku', () => {
+  for (const w of [1, 3, 5, 7]) for (const n of [1, 2, 4]) {
+    const list = stripBeads(w, n);
+    assert.equal(list.length, stripLength(w, n), `${w}×${n}: liczba koralików`);
+    // Siatka RAW bez koralika figurki: poziome (n+1)·w − 1, pionowe n·(w+1).
+    assert.equal(list.length, (n + 1) * w - 1 + n * (w + 1));
+    assert.equal(new Set(list.map((b) => `${b.part}${b.r},${b.c}`)).size, list.length, 'każdy koralik raz');
+    for (const [k, b] of list.entries()) assert.equal(list[b.mirror].mirror, k, 'lustro w obie strony');
+    // Każde oczko ma 4 koraliki: dół, góra i dwa boki (dół środkowego oczka rzędu 1 to koralik figurki).
+    const has = new Set(list.map((b) => `${b.part}${b.r},${b.c}`));
+    for (let r = 0; r < n; r++) for (let c = 0; c < w; c++) {
+      const bottom = r === 0 && c === (w - 1) / 2 ? true : has.has(`h${r},${c}`);
+      assert.ok(bottom && has.has(`h${r + 1},${c}`) && has.has(`v${r},${c}`) && has.has(`v${r},${c + 1}`), `${w}×${n}: oczko ${r},${c}`);
+    }
+  }
+  // Szerokość 1 to dawny pasek: bok, góra, bok w każdym oczku.
+  assert.deepEqual(stripBeads(1, 2).map((b) => b.role), ['bok', 'góra', 'bok', 'bok', 'góra', 'bok']);
+});
+
+test('szeroki pasek: doczepienie, 3D na zewnątrz, instrukcja rząd po rzędzie, zapis', () => {
+  const p = ballWith();
+  const at = 10;
+  toggleExtra(p.ball, at, 2, 4, 'strip', 3);
+  const x = extraAt(p.ball, at);
+  assert.equal(stripWidth(x), 3);
+  assert.equal(x.colors.length, stripLength(3, 2));
+  assert.equal(extraBadge(x), '3×2□');
+  const q = ballBeads3D(p.ball, { d: 2, h: 1.5 })[at];
+  const beads = extraBeads3D(x, q, { d: 2, h: 1.5 }, () => ({ d: 2, h: 1.5 }));
+  assert.equal(beads.length, x.colors.length);
+  const out = (b) => (b.pos[0] - q.pos[0]) * q.normal[0] + (b.pos[1] - q.pos[1]) * q.normal[1] + (b.pos[2] - q.pos[2]) * q.normal[2];
+  assert.ok(beads.every((b) => out(b) > 0), 'cały pasek na zewnątrz');
+  const text = instructionsText(p);
+  assert.match(text, /pasek 3×2 oczek/);
+  assert.match(text, /rz\. 2/);
+  // Zapis: szerokość zostaje; uszkodzona szerokość (parzysta, za duża) jest poprawiana.
+  const fixed = fixExtras([{ ...x }, { at: 20, kind: 'strip', w: 4, colors: new Array(stripLength(5, 1)).fill(1) }, { at: 30, kind: 'strip', colors: [1, 1, 1] }], 120, (c) => c);
+  assert.equal(fixed[0].w, 3);
+  assert.equal(fixed[0].colors.length, x.colors.length);
+  assert.equal(fixed[1].w, 5, 'parzysta szerokość → następna nieparzysta');
+  assert.equal(fixed[2].w, 1, 'stary pasek bez szerokości');
+});

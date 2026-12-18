@@ -1,5 +1,5 @@
 // Silnik ściegów: peyote, brick, herringbone, square/krosno, ladder, RAW płaski,
-// PRAW/CRAW, plecionka równoległa i wężyk szydełkowy (bead crochet), płasko albo w rurkę.
+// PRAW/CRAW, plecionka równoległa i wężyk (szydełkiem albo igłą), płasko albo w rurkę.
 //
 // Każdy ścieg to przepis na siatkę koralików. Dla każdego koralika podajemy:
 //   x, y   — miejsce na schemacie (w jednostkach koralika, y rośnie w dół),
@@ -56,8 +56,8 @@ export const STITCHES = {
   },
   // Wężyk ma własny tryb (przycisk „Wężyk” i dane w `project.tube`), więc nie ma go na liście ściegów.
   crochet: {
-    name: 'Wężyk szydełkowy',
-    hint: 'Wężyk szydełkowy z koralikami. Każdy rząd przesuwa się o pół koralika — tak jak na prawdziwym wężyku.',
+    name: 'Wężyk',
+    hint: 'Wężyk z koralików — szydełkiem (bead crochet) albo igłą, bez szydełka (np. 4 koraliki na obwodzie). Każdy rząd przesuwa się o pół koralika — tak jak na prawdziwym wężyku.',
     widthLabel: 'Na obwodzie',
     ownMode: 'tube',
   },
@@ -113,6 +113,8 @@ export function fixStitch(st) {
   s.sides = clamp(s.sides, STITCH_LIMITS.sides);
   s.twist = Boolean(s.twist) && s.kind === 'herringbone' && s.form === 'tube';
   s.mirror = Boolean(s.mirror);
+  // Wężyk: technika — szydełko (najpierw nawlekasz wszystko) albo igła (koralik po koraliku).
+  s.method = s.method === 'needle' ? 'needle' : 'crochet';
   return s;
 }
 
@@ -207,7 +209,38 @@ function prawLayout(st, bead) {
   return { cells, width: n + 0.5, height: 2 * U + 1, circ: 2 * Math.PI * R, period: n, rowLabels, colLabels: [] };
 }
 
-// Wężyk szydełkowy: koraliki układają się w jedną spiralę. Na obwodzie mieści się
+// Kolejność pracy PRAW/CRAW (klasyczna, jedną igłą). Podłoga 1 to pierścień. Potem każda
+// klatka bok po boku — bok j to oczko RAW: podłoga j, ściany w narożnikach j i j+1, sufit j.
+// Nić wychodzi z podłogi j w prawo, nawlekasz ścianę j+1 (w górę), sufit j (w lewo) i ścianę j
+// (w dół), przechodzisz znów przez podłogę j i dalej przez podłogę j+1. W kolejnych bokach
+// ściana j już jest (2 nowe koraliki), w ostatnim obie (1 nowy). Na koniec nić przechodzi
+// przez cały sufit — wychodzi z sufitu 1 w prawo, tak jak z podłogi 1 następnej klatki.
+// `through`: [id, kierunek] — przez koralik od końca -k do +k (+1: w prawo / w górę).
+// `start`: koniec koralika, z którego wychodzi nić na początku kroku.
+export function prawSteps(st) {
+  const n = st.sides, U = st.rows;
+  const floor = (k, j) => k * 2 * n + j;
+  const wall = (k, j) => k * 2 * n + n + (j % n);
+  const ceil = (k, j) => (k + 1) * 2 * n + j;
+  const ring = (id) => [...Array(n).keys(), 0].map((j) => [id(j), 1]);
+  const steps = [{ label: 'Podłoga 1', part: 'floor', added: [...Array(n).keys()].map((j) => floor(0, j)), through: ring((j) => floor(0, j)) }];
+  for (let k = 0; k < U; k++) {
+    for (let j = 0; j < n; j++) {
+      const last = j === n - 1;
+      const [wa, c, wb] = [wall(k, j + 1), ceil(k, j), wall(k, j)];
+      steps.push({
+        label: `Kl. ${k + 1} bok ${j + 1}`, part: 'side', cage: k, side: j,
+        added: j === 0 ? [wa, c, wb] : last ? [c] : [wa, c],
+        start: [floor(k, j), 1],
+        through: [[wa, 1], [c, -1], [wb, -1], [floor(k, j), 1], last ? [wall(k, 0), 1] : [floor(k, j + 1), 1]],
+      });
+    }
+    steps.push({ label: `Kl. ${k + 1} sufit`, part: 'ceiling', cage: k, added: [], start: [wall(k, 0), 1], through: ring((j) => ceil(k, j)) });
+  }
+  return steps;
+}
+
+// Wężyk (szydełkiem albo igłą — struktura ta sama): koraliki układają się w jedną spiralę. Na obwodzie mieści się
 // width + 0.5 koralika, więc każdy rząd przesuwa się o pół koralika. Rozwinięcie
 // wężyka na płasko jest dzięki temu wierne: pionowy pasek na schemacie to pionowy
 // pasek na wężyku, a skośny to spirala. Otwór biegnie wzdłuż spirali.
@@ -578,8 +611,10 @@ export function repeatStitchRows(st, beads, len) {
 // Droga nici przez koraliki, krok po kroku — te same kroki i nazwy co w instrukcji.
 // Każdy krok to { label, path }, a path to punkty [x, y] na schemacie (środek koralika
 // to x + 0.5, y + 0.5); null przerywa linię (w rurce, gdzie schemat się zawija).
-// PRAW/CRAW (nić idzie w głąb klatek) i wężyk (szydełko, nie igła) nie mają ścieżki.
-export const hasThread = (st) => st.kind !== 'praw' && st.kind !== 'crochet';
+// Wężyk szydełkiem: „ścieżka” to droga szydełka — spirala okrążenie po okrążeniu i kreski
+// do koralika okrążenie niżej, pod który wbijasz szydełko (`dashed`). Wężyk igłą: zygzak
+// przez nowy koralik i koralik okrążenia niżej.
+export const hasThread = () => true;
 
 // Plecionka równoległa: końcówka A idzie przez rząd w prawo (linia trochę wyżej),
 // końcówka B przez te same koraliki w lewo (trochę niżej). Nóżka: na zewnątrz do
@@ -648,31 +683,99 @@ export function stitchThread(st, lay) {
     rawSteps(st).forEach((s, k) => steps.push({ label: `Oczko ${k + 1}`, path: [...s.around, s.around[0]].map(at) }));
     return steps;
   }
-  if (st.kind === 'peyote') {
+  if (st.kind === 'praw') {
+    // Przez każdy koralik od końca do końca, żeby strzałka pokazała kierunek (w górę/w dół ściany).
+    const tip = (id, s) => { const q = lay.cells[id]; return [q.x + 0.5 + s * 0.42 * Math.cos(q.a), q.y + 0.5 - s * 0.42 * Math.sin(q.a)]; };
+    for (const s of prawSteps(st)) {
+      const path = s.start ? [tip(...s.start)] : [];
+      for (const [id, dir] of s.through) path.push(tip(id, -dir), tip(id, dir));
+      steps.push({ label: s.label, path });
+    }
+  } else if (st.kind === 'crochet' && st.method === 'needle') {
+    // Wężyk igłą: okrążenie 1 to kółko z W koralików. Dalej po jednym koraliku: nawlekasz
+    // nowy (leży nad szczeliną między dwoma koralikami okrążenia niżej) i przechodzisz igłą
+    // przez następny koralik okrążenia niżej (W koralików wcześniej) — nić robi zygzak.
+    const at = (id) => { const q = lay.cells[id]; return [q.x + 0.5, q.y + 0.5]; };
+    steps.push({ label: 'Okr. 1 — kółko', path: [...[...Array(W).keys()].map(at), at(0)] });
+    for (let r = 1; r < R; r++) {
+      const first = r * W;
+      // Igła wychodzi z koralika, przez który przeszła ostatnio (w okrążeniu 2 — z ostatniego koralika kółka).
+      const path = [at(r === 1 ? W - 1 : first - 1 - W)];
+      for (let i = first; i < first + W; i++) path.push(at(i), at(i - W));
+      steps.push({ label: `Okr. ${r + 1}`, path });
+    }
+  } else if (st.kind === 'crochet') {
+    // Wężyk: szydełko idzie po spirali, koralik po koraliku; ostatni koralik okrążenia leży
+    // tuż obok pierwszego koralika następnego, więc linia przechodzi dalej bez przerwy.
+    // Każde nowe oczko wbijasz pod koralik okrążenie niżej (W koralików wcześniej) — kreska.
+    for (let r = 0; r < R; r++) {
+      const path = r ? [ctr(r - 1, W - 1)] : [];
+      for (let c = 0; c < W; c++) path.push(ctr(r, c));
+      const dashed = r === 0 ? [] : cols('→').map((c) => [ctr(r, c), ctr(r - 1, c)])
+        .filter(([a, b]) => Math.abs(a[0] - b[0]) < lay.period / 2);
+      steps.push({ label: r ? `Okr. ${r + 1}` : 'Okr. 1 — łańcuszek', path, dashed });
+    }
+  } else if (st.kind === 'peyote') {
     // Rzędy 1–2 nawlekasz naraz; potem nić przechodzi na zmianę przez nowy koralik
     // i przez wystający koralik rzędu poniżej. W rurce na końcu okrążenia — step up.
-    steps.push({ label: label('1–2', '→'), path: cols('→').map((c) => ctr(0, c)) });
+    // `mark`: koralik, z którego wychodzi nić na początku rzędu; `tip`: przejście do rzędu wyżej słowami.
+    steps.push({
+      label: label('1–2', '→'), path: cols('→').map((c) => ctr(0, c)),
+      tip: tube
+        ? `Nawlecz ${beadsN(W)} okrążeń 1–2 (kolory od lewej, na zmianę z okrążenia 1 i 2) i zamknij w kółko, przechodząc jeszcze raz przez pierwszy koralik. Załóż kółko na rurkę, ołówek albo słomkę — trzyma kształt.`
+        : `Nawlecz ${beadsN(W)} rzędów 1–2 (kolory od lewej, na zmianę z rzędu 1 i 2) i zostaw ogonek. Nić wychodzi z ostatniego koralika — od niego zaczniesz rząd 3.`,
+    });
     for (let t = 2; t < 2 * R; t++) {
       const r = t >> 1, below = (t - 1) >> 1, parity = t % 2, dir = tube ? '→' : t % 2 ? '→' : '←';
       const order = cols(dir);
-      const path = order.map((c) => (c % 2 === parity ? ctr(r, c) : ctr(below, c)));
-      if (tube) path.push(ctr(r, order.find((c) => c % 2 === parity)));
-      steps.push({ label: label(t + 1, dir), path });
+      let path = order.map((c) => (c % 2 === parity ? ctr(r, c) : ctr(below, c)));
+      const prev = steps[steps.length - 1].path.filter(Boolean);
+      const exit = prev[prev.length - 1];
+      const side = dir === '→' ? 'w prawo' : 'w lewo';
+      let tip, mark = exit;
+      if (tube) {
+        path.push(ctr(r, order.find((c) => c % 2 === parity)));
+        tip = 'Dookoła: nowy koralik, przez wystający koralik okrążenia niżej, nowy koralik… Na końcu okrążenia przejdź w górę (step up): przez wystający koralik i od razu przez pierwszy koralik tego okrążenia — z niego zaczynasz następne okrążenie.';
+      } else if (order[0] % 2 === parity) {
+        // Nieparzysta liczba kolumn: pierwszy koralik rzędu leży nad koralikiem, z którego wychodzi
+        // nić, i nie ma go o co zaczepić — zahaczasz nić o mostek na brzegu niżej i wracasz przez niego.
+        const [x, y] = path[0];
+        const out = dir === '←' ? 1 : -1;
+        // Pętelka na zewnątrz brzegu: w dół pod nitkę między koralikami niżej i z powrotem do nowego koralika.
+        path = [exit, path[0], [x + 0.8 * out, y + 0.75], [x + 0.35 * out, y + 0.1], ...path];
+        tip = `Przejście do rzędu wyżej (nieparzysta liczba kolumn): nić wychodzi z koralika na brzegu (kółko). Nawlecz pierwszy koralik tego rzędu — nie ma obok wystającego koralika, więc przełóż igłę pod nitką między dwoma koralikami na brzegu niżej (zahacz o nią) i wróć w górę przez ten nowy koralik. Teraz dalej ${side}: przez wystający koralik, nowy koralik, wystający…`;
+      } else {
+        tip = `Przejście do rzędu wyżej: nić wychodzi z ostatniego koralika poprzedniego rzędu, na brzegu (kółko). Zawróć — nawlecz pierwszy koralik tego rzędu i przejdź przez najbliższy wystający koralik, ${side}. Dalej na zmianę: nowy koralik, wystający koralik. Dociągaj nić — nowe koraliki wskakują w szczeliny.`;
+        mark = path[0];
+      }
+      steps.push({ label: label(t + 1, dir), path, tip, mark });
     }
   } else if (st.kind === 'brick') {
     // Każdy koralik: pod mostkiem nici rzędu poniżej i z powrotem w górę przez koralik.
-    steps.push({ label: label(1, '→'), path: ladder(0) });
+    steps.push({
+      label: label(1, '→'), path: ladder(0),
+      tip: `Rząd 1 to ladder: 2 koraliki, przez oba jeszcze raz, żeby stanęły obok siebie; potem każdy kolejny — przez poprzedni i przez nowy (nić zygzakiem w górę i w dół).${tube ? ' Na końcu połącz ostatni koralik z pierwszym w kółko.' : ''} Nić kończy się na górze ostatniego koralika — od niego zaczynasz rząd 2.`,
+    });
     for (let r = 1; r < R; r++) {
       const dir = dirOf(r), path = [];
       for (const c of cols(dir)) {
         const [bx, by] = end(r, c, -1, 0.62);
         path.push([bx, by], end(r, c, -1), end(r, c, 1));
       }
-      steps.push({ label: label(r + 1, dir), path });
+      const prev = steps[steps.length - 1].path.filter(Boolean);
+      const mark = prev[prev.length - 1];
+      const side = dir === '→' ? 'w prawo' : 'w lewo';
+      const tip = tube
+        ? 'Dookoła: nawlecz koralik, przełóż igłę pod następnym mostkiem (nitką między koralikami okrążenia niżej) i wróć w górę przez koralik. Na końcu okrążenia przejdź w dół przez pierwszy koralik okrążenia i w górę przez ostatni — okrążenie się zamyka.'
+        : `Przejście do rzędu wyżej: nić wychodzi z góry ostatniego koralika rzędu poniżej (kółko). Nawlecz 2 koraliki, przełóż igłę pod pierwszym mostkiem (nitką między dwoma skrajnymi koralikami rzędu poniżej), od tyłu do przodu, i wróć w górę przez drugi koralik. Dalej po jednym ${side}: koralik, pod następny mostek, w górę przez koralik.`;
+      steps.push({ label: label(r + 1, dir), path, tip, mark });
     }
   } else if (st.kind === 'herringbone') {
     // Para kolumn: w górę przez koralik poniżej, dwa nowe, w dół przez sąsiedni poniżej.
-    steps.push({ label: label(1, '→'), path: ladder(0) });
+    steps.push({
+      label: label(1, '→'), path: ladder(0),
+      tip: `Rząd 1 to ladder (koraliki obok siebie, nić zygzakiem w górę i w dół)${tube ? ', zamknięty w kółko' : ''}. Nić wychodzi z góry ostatniego koralika — od niego zaczynasz rząd 2.`,
+    });
     for (let r = 1; r < R; r++) {
       const dir = dirOf(r), path = [];
       const pairs = [...Array(W / 2).keys()];
@@ -680,7 +783,11 @@ export function stitchThread(st, lay) {
         const [c0, c1] = dir === '←' ? [2 * k + 1, 2 * k] : [2 * k, 2 * k + 1];
         path.push(ctr(r - 1, c0), ctr(r, c0), ctr(r, c1), ctr(r - 1, c1));
       }
-      steps.push({ label: label(r + 1, dir), path });
+      const prev = steps[steps.length - 1].path.filter(Boolean);
+      const tip = tube
+        ? `Dookoła po parach: w górę przez koralik, 2 nowe, w dół przez koralik obok, i w górę przez następną kolumnę. Na końcu okrążenia przejdź w górę (step up) przez 2 koraliki: z okrążenia niżej i pierwszy z tego okrążenia.${st.twist ? ' Skręcony: przy step up przejdź w górę tylko przez 1 koralik — rurka skręca się w spiralę.' : ''}`
+        : 'Przejście do rzędu wyżej: nić wychodzi w dół ze skrajnego koralika (kółko). Zawróć: zahacz igłę o nitkę między koralikami skrajnej kolumny niżej i wróć w górę przez skrajną kolumnę, aż nić wyjdzie z jej górnego koralika. Potem jak zwykle: 2 nowe koraliki, w dół przez kolumnę obok i w górę przez następną.';
+      steps.push({ label: label(r + 1, dir), path, tip, mark: prev[prev.length - 1] });
     }
   } else if (st.kind === 'fringe') {
     // Każdy frędzel osobno: od góry w dół i z powrotem w górę (koralik zwrotny na dole).
@@ -697,12 +804,17 @@ export function stitchThread(st, lay) {
       steps.push({ label: `Szcz. ${c + 1}`, path });
     }
   } else {
-    // Square stitch: każdy nowy koralik łączysz z koralikiem pod nim.
-    steps.push({ label: label(1, '→'), path: cols('→').map((c) => ctr(0, c)) });
+    // Square stitch: każdy nowy koralik łączysz z koralikiem pod nim. Każdy rząd idzie od lewej,
+    // więc przed nowym rzędem nić wraca przez cały rząd poniżej (przerywana) — to też go wzmacnia.
+    steps.push({ label: label(1, '→'), path: cols('→').map((c) => ctr(0, c)), tip: `Nawlecz ${beadsN(W)} rzędu 1 (od lewej).${tube ? ' Zamknij w kółko, przechodząc przez pierwszy koralik.' : ''}` });
     for (let r = 1; r < R; r++) {
       const path = [];
       for (const c of cols('→')) path.push(ctr(r - 1, c), ctr(r, c));
-      steps.push({ label: label(r + 1, '→'), path });
+      const back = tube ? [] : [cols('←').map((c) => ctr(r - 1, c))];
+      const tip = tube
+        ? 'Dookoła: nawlecz koralik, przejdź przez koralik pod nim (okrążenie niżej) i znów przez nowy. Na końcu okrążenia przejdź w górę przez pierwszy koralik tego okrążenia.'
+        : 'Przejście do rzędu wyżej: nić wychodzi z prawego końca rzędu poniżej. Przeprowadź ją z powrotem w lewo przez cały ten rząd (linia przerywana) — rząd się wzmocni, a nić wyjdzie z lewego koralika (kółko). Potem po kolei: nawlecz koralik, przejdź przez koralik pod nim i znów przez nowy.';
+      steps.push({ label: label(r + 1, '→'), path, dashed: back, tip, mark: tube ? undefined : ctr(r - 1, 0) });
     }
   }
   // W rurce schemat się zawija — tam, gdzie nić przechodzi na drugi brzeg, przerywamy linię.
@@ -747,16 +859,84 @@ function seqText(list, runText) {
   return { text: `${a ? `od ${a + 1}. miejsca: ` : ''}${body}`, color: rs.length === 1 ? rs[0].color : undefined };
 }
 
+// Brzegi wyciętego kształtu w płaskim peyote i brick: jak zacząć i skończyć rząd, który
+// jest węższy (zmniejszenie) albo szerszy (zwiększenie) niż rząd pod nim. Porównujemy
+// skrajne koraliki rzędu ze skrajnymi koralikami rzędu poniżej, osobno z lewej i z prawej;
+// `start`/`end` — brzeg, od którego rząd zaczynasz i na którym kończysz (zależy od kierunku).
+// Zwraca listę podpowiedzi dla każdej linii instrukcji (pusty tekst — brzeg zwykły).
+const bridgesN = (n) => plural(n, 'mostek', 'mostki', 'mostków');
+function brickEdges(st, beads) {
+  const W = st.width, R = st.rows;
+  // Skrajne koraliki rzędu w jednostkach schematu (rzędy nieparzyste są przesunięte o pół koralika).
+  const span = (r) => {
+    const xs = [];
+    for (let c = 0; c < W; c++) if (beads[r * W + c] !== NONE) xs.push(c + (r % 2 ? 0.5 : 0));
+    return xs.length ? [xs[0], xs[xs.length - 1]] : null;
+  };
+  const out = [''];
+  for (let r = 1; r < R; r++) {
+    const now = span(r), below = span(r - 1);
+    if (!now || !below) { out.push(''); continue; }
+    // 0 — koralik nad pierwszym mostkiem; k > 0 — rząd wcięty o k mostków; −1 — wystaje o pół koralika.
+    const left = now[0] - (below[0] + 0.5), right = (below[1] - 0.5) - now[1];
+    const toRight = r % 2 === 0;
+    const start = toRight ? left : right, end = toRight ? right : left;
+    const hints = [];
+    // W prostokącie rząd zaczyna się od zwiększenia (start −1) i kończy zwykle (end 0) — tego nie powtarzamy.
+    if (start === 0) hints.push('początek bez zwiększenia: 2 koraliki pod drugi mostek');
+    else if (start > 0) hints.push(`zmniejszenie na początku: przejdź przez ${beadsN(start)} rzędu poniżej i zacznij ${bridgesN(start)} dalej — 2 koraliki pod mostek nr ${start + 2}`);
+    else if (start < -1) hints.push(`zwiększenie na początku o ${beadsN(-start)}: 2 koraliki na pierwszy mostek, a ${beadsN(-start - 1)} wystające dalej dorób jak ladder (koralik obok koralika)`);
+    if (end > 0) hints.push(`zmniejszenie na końcu: skończ rząd ${bridgesN(end)} przed brzegiem rzędu poniżej`);
+    else if (end === -1) hints.push('zwiększenie na końcu: ostatni koralik zaczep o ten sam mostek co poprzedni');
+    else if (end < -1) hints.push(`zwiększenie na końcu o ${beadsN(-end)}: ostatni koralik na ten sam mostek co poprzedni, dalsze dorób jak ladder`);
+    out.push(hints.join('; '));
+  }
+  return out;
+}
+
+// Peyote: rząd t dodaje co drugą kolumnę; zwykły brzeg jest o jedną kolumnę od skraju
+// rzędu poniżej (zygzak). Dalej — zmniejszenie, bliżej skraju — zwiększenie (po 2 kolumny na koralik).
+function peyoteEdges(st, beads) {
+  const W = st.width, R = st.rows;
+  const span = (t) => {
+    const r = t >> 1, cs = [];
+    for (let c = t % 2; c < W; c += 2) if (beads[r * W + c] !== NONE) cs.push(c);
+    return cs.length ? [cs[0], cs[cs.length - 1]] : null;
+  };
+  const out = [''];
+  for (let t = 2; t < 2 * R; t++) {
+    const now = span(t), below = span(t - 1);
+    if (!now || !below) { out.push(''); continue; }
+    // Ile koralików węższy (dodatnie) albo szerszy (ujemne) niż zwykły zygzak.
+    const side = (d) => (d >= 3 ? (d - 1) / 2 : d <= -3 ? (d + 1) / 2 : 0);
+    const left = side(now[0] - below[0]), right = side(below[1] - now[1]);
+    const toRight = t % 2 === 1;
+    const start = toRight ? left : right, end = toRight ? right : left;
+    const hints = [];
+    // Odmiana: 1 koralik — „go”, „wystaje”, „niego”; więcej — „je”, „wystają”, „nie”.
+    const it = (n) => (n === 1 ? { acc: 'go', out: 'wystaje', thr: 'niego', skip: 'go' } : { acc: 'je', out: 'wystają', thr: 'nie', skip: 'ich' });
+    if (start > 0) hints.push(`zmniejszenie na początku o ${beadsN(start)}: nie dodawaj ${it(start).skip} — przeprowadź nić zygzakiem przez koraliki poprzednich rzędów i wyjdź tam, gdzie rząd się zaczyna`);
+    else if (start < 0) hints.push(`zwiększenie na początku o ${beadsN(-start)}: ${it(-start).out} poza rząd poniżej — nawlecz ${it(-start).acc} na początku i zawróć przez ${it(-start).thr}`);
+    if (end > 0) hints.push(`zmniejszenie na końcu o ${beadsN(end)}: skończ rząd wcześniej i zawróć zygzakiem przez koraliki poprzednich rzędów`);
+    else if (end < 0) hints.push(`zwiększenie na końcu o ${beadsN(-end)}: nawlecz ${it(-end).acc} na końcu rzędu i zawróć przez ${it(-end).thr}`);
+    out.push(hints.join('; '));
+  }
+  return out;
+}
+
 // Linie instrukcji w kolejności pracy. `runText` zamienia ciąg tych samych kolorów na tekst.
 export function stitchInstructions(st, beads, runText) {
   const W = st.width, R = st.rows, tube = st.form === 'tube';
   const at = (r, c) => beads[r * W + c];
   const lines = [];
-  const row = (num, list, dir) => {
+  const row = (num, list, dir, hint = '') => {
     const ordered = dir === '←' ? [...list].reverse() : list;
     const { text, color } = seqText(ordered, runText);
-    lines.push({ num: `${num}${dir && !tube ? ` ${dir}` : ''}`, text, color });
+    lines.push({ num: `${num}${dir && !tube ? ` ${dir}` : ''}`, text: hint ? `${text}. Brzeg: ${hint}` : text, color });
   };
+  // Podpowiedzi do brzegów wyciętego kształtu (tylko płasko — w rurce nie ma brzegów).
+  const edges = !tube && beads.includes(NONE)
+    ? (st.kind === 'brick' ? brickEdges(st, beads) : st.kind === 'peyote' ? peyoteEdges(st, beads) : null) : null;
   const cols = (r, parity) => Array.from({ length: W }, (_, c) => c).filter((c) => parity === null || c % 2 === parity).map((c) => at(r, c));
   const word = tube ? 'Okr.' : 'Rz.';
   const name = `${stitchTitle(st)} ${tube ? 'w rurkę' : 'płaski'}`;
@@ -806,6 +986,19 @@ export function stitchInstructions(st, beads, runText) {
         color: rs.length === 1 && rs[0].color !== NONE ? rs[0].color : undefined,
       });
     });
+  } else if (st.kind === 'crochet' && st.method === 'needle') {
+    lines.push({
+      head: 'Wężyk igłą (bez szydełka)',
+      note: `Na obwodzie ${beadsN(W)}. Okrążenie 1: nawlecz ${beadsN(W)} i zamknij w kółko, przechodząc jeszcze raz przez pierwszy, a potem przez wszystkie do ostatniego. Dalej pracujesz po spirali, bez zamykania okrążeń: nawlecz 1 koralik i przejdź igłą przez następny koralik okrążenia niżej — nowy koralik układa się w szczelinie między koralikiem, z którego wychodziła nić, a tym, przez który przechodzisz. Kolory w każdym okrążeniu po kolei, jak na schemacie od lewej (od szwu spirali); okrążenie 1 jest na dole. Pierwsze okrążenia trzymaj na wykałaczce albo drucie, dopóki wężyk się nie ułoży; dociągaj nić po każdym koraliku.`,
+    });
+    for (let r = 0; r < R; r++) {
+      const { text, color } = seqText(beads.slice(r * W, (r + 1) * W), runText);
+      lines.push({
+        num: r ? `Okr. ${r + 1}` : 'Okr. 1 — kółko',
+        text: r ? `${text} — po każdym koraliku przejdź przez następny koralik okrążenia niżej` : `${text} — zamknij w kółko`,
+        color,
+      });
+    }
   } else if (st.kind === 'crochet') {
     lines.push({
       head: 'Kolejność nawlekania',
@@ -821,17 +1014,20 @@ export function stitchInstructions(st, beads, runText) {
       head: name,
       note: tube
         ? `Na start nawlecz ${beadsN(W)} z rzędów 1–2 i zamknij w kółko. Każde okrążenie dodaje ${beadsN(Math.ceil(W / 2))} w przerwy; na końcu okrążenia przejdź w górę (step up).`
-        : `Na start nawlecz ${beadsN(W)} z rzędów 1–2 (na zmianę z obu rzędów). Każdy kolejny rząd dodaje co drugi koralik, kierunek zmienia się co rząd. Rząd 1 jest na dole schematu.`,
+        : `Na start nawlecz ${beadsN(W)} z rzędów 1–2 (na zmianę z obu rzędów). Każdy kolejny rząd dodaje co drugi koralik, kierunek zmienia się co rząd. Rząd 1 jest na dole schematu.${edges ? ' Przy wyciętym kształcie rzędy, które zaczynają się lub kończą dalej (zmniejszenie) albo wystają (zwiększenie), mają podpowiedź „Brzeg”.' : ''}`,
     });
     row(`${word} 1–2`, cols(0, null), '→');
     // Rząd peyote t (od 3): koraliki o wysokości t-1 w połówkach koralika.
     for (let t = 2; t < 2 * R; t++) {
       const r = Math.floor(t / 2), parity = t % 2;
-      row(`${word} ${t + 1}`, cols(r, parity), t % 2 ? '→' : '←');
+      row(`${word} ${t + 1}`, cols(r, parity), t % 2 ? '→' : '←', edges?.[t - 1]);
     }
   } else if (st.kind === 'brick') {
-    lines.push({ head: name, note: `Rząd 1 to ladder (${beadsN(W)} obok siebie). Kolejne rzędy zaczepiasz o nitki rzędu poniżej; każdy jest przesunięty o pół koralika.` });
-    for (let r = 0; r < R; r++) row(`${word} ${r + 1}`, cols(r, null), tube || r % 2 === 0 ? '→' : '←');
+    lines.push({
+      head: name,
+      note: `Rząd 1 to ladder (${beadsN(W)} obok siebie). Kolejne rzędy zaczepiasz o nitki (mostki) rzędu poniżej; każdy jest przesunięty o pół koralika.${tube ? '' : ' Każdy rząd zaczynasz od zwiększenia: 2 koraliki na pierwszy mostek — wtedy rząd ma tyle samo koralików co poprzedni, a brzegi są proste.'}${edges ? ' Przy wyciętym kształcie rzędy, które zaczynają się lub kończą inaczej, mają podpowiedź „Brzeg”.' : ''}`,
+    });
+    for (let r = 0; r < R; r++) row(`${word} ${r + 1}`, cols(r, null), tube || r % 2 === 0 ? '→' : '←', edges?.[r]);
   } else if (st.kind === 'herringbone') {
     lines.push({
       head: name,
@@ -852,13 +1048,28 @@ export function stitchInstructions(st, beads, runText) {
     for (let c = 0; c < W; c++) row(`Szcz. ${c + 1}`, Array.from({ length: R }, (_, r) => at(r, c)), '');
   } else if (st.kind === 'praw') {
     const n = st.sides;
-    const part = (from) => beads.slice(from, from + n);
-    lines.push({ head: name, note: `Każda klatka: podłoga — pierścień z ${n} koralików, ściany — ${beadsN(n)} stojące pionowo w narożnikach, sufit — pierścień, który jest już podłogą następnej klatki.` });
-    row('Podłoga 1', part(0), '');
-    for (let k = 0; k < R; k++) {
-      lines.push({ sub: `Klatka ${k + 1}` });
-      row('Ściany', part(n + k * 2 * n), '');
-      row('Sufit', part(2 * n + k * 2 * n), '');
+    lines.push({
+      head: name,
+      note: `Każda klatka: podłoga — pierścień z ${n} koralików, ściany — ${beadsN(n)} stojące pionowo w narożnikach, sufit — pierścień, który jest już podłogą następnej klatki. Klatkę robisz bok po boku: każdy bok to oczko z 4 koralików (podłoga, ściana, sufit, ściana). W pierwszym boku nawlekasz 3 koraliki, w kolejnych 2, w ostatnim 1 — resztę bok dzieli z sąsiadami. Na koniec przejdź przez cały sufit i dociągnij, żeby klatka się domknęła.`,
+    });
+    const how = {
+      first: 'ściana, sufit, ściana — przejdź znów przez podłogę i dalej przez następny koralik podłogi',
+      middle: 'ściana, sufit — w dół przez ścianę poprzedniego boku, przez podłogę i następny koralik podłogi',
+      last: 'sufit — najpierw w górę przez ścianę boku 1, potem nawlecz sufit, w dół przez ścianę poprzedniego boku, przez podłogę i znów w górę przez ścianę boku 1',
+    };
+    for (const s of prawSteps(st)) {
+      if (s.part === 'floor') { row(s.label, s.added.map((id) => beads[id]), ''); continue; }
+      if (s.side === 0) lines.push({ sub: `Klatka ${s.cage + 1}` });
+      if (s.part === 'ceiling') {
+        lines.push({ num: s.label, text: `bez nowych koralików — przejdź przez cały sufit (${beadsN(n)}) i dociągnij; wychodzisz z sufitu 1, który jest podłogą następnej klatki` });
+        continue;
+      }
+      const rs = runs(s.added.map((id) => beads[id]));
+      lines.push({
+        num: s.label,
+        text: `${rs.map((r) => (r.color === NONE ? `${r.n}× brak` : runText(r))).join(', ')} — ${how[s.side === 0 ? 'first' : s.side === n - 1 ? 'last' : 'middle']}`,
+        color: rs.length === 1 && rs[0].color !== NONE ? rs[0].color : undefined,
+      });
     }
   } else {
     lines.push({ head: name, note: tube ? 'Każde okrążenie od lewej strony schematu.' : 'Każdy rząd od lewej; na krośnie nawlekasz cały rząd naraz. Rząd 1 jest na dole schematu.' });

@@ -23,12 +23,56 @@ export const MAX_PARTS = 8;
 export const BODY = -1;
 
 // Dodatki doczepione do jednego koralika. Pętelka: n koralików w kółko.
-// Pasek z oczek: n oczek po 4 koraliki (bok, góra, bok + koralik poniżej) —
-// uszko, płetwa albo łapka odstająca od figurki.
+// Pasek z oczek: płaska siatka kwadratowych oczek (jak RAW) — `w` oczek obok siebie
+// i n rzędów; uszko, płetwa albo łapka odstająca od figurki. Szerokość 1 to dawny
+// pasek: n oczek po 4 koraliki (bok, góra, bok + koralik poniżej).
 export const EXTRA_KINDS = {
-  loop: { name: 'Pętelka', unit: 'Koralików', size: [2, 16], def: 4, per: 1 },
-  strip: { name: 'Pasek z oczek', unit: 'Oczek', size: [1, 8], def: 2, per: 3 },
+  loop: { name: 'Pętelka', unit: 'Koralików', size: [2, 16], def: 4 },
+  strip: { name: 'Pasek z oczek', unit: 'Długość (oczek)', size: [1, 8], def: 2 },
 };
+// Szerokość paska — nieparzysta, żeby środkowe oczko stało na koraliku figurki, a pasek był symetryczny.
+export const STRIP_WIDTH = [1, 7];
+export const fixStripWidth = (w) => {
+  const v = Math.max(STRIP_WIDTH[0], Math.min(STRIP_WIDTH[1], Math.round(Number(w) || 1)));
+  return v % 2 ? v : v + 1;
+};
+
+// Ile koralików ma pasek w×n: rząd 1 — 3 na każde oczko (środkowe stoi na koraliku
+// figurki, boczne mają własny dół), każdy następny rząd — 3 w pierwszym oczku i po 2 w kolejnych.
+export const stripLength = (w, n) => 3 * w + (n - 1) * (2 * w + 1);
+const stripRowsOf = (w, len) => (len < 3 * w ? 0 : 1 + Math.floor((len - 3 * w) / (2 * w + 1)));
+export const stripWidth = (x) => (x.kind === 'strip' ? fixStripWidth(x.w) : 1);
+
+// Koraliki paska w kolejności nawlekania (to także kolejność kolorów w `colors`).
+// Siatka jak w RAW: poziomy koralik h(r, c) leży na granicy rzędów r-1 i r nad kolumną c
+// (h(0, środek) to koralik figurki), pionowy v(r, b) — w rzędzie r na granicy kolumn b-1 i b.
+// Rząd 1: środkowe oczko (bok, góra, bok), potem oczka w prawo i w lewo (góra, bok, dół).
+// Dalsze rzędy na zmianę w prawo i w lewo: pierwsze oczko bok, góra, bok; kolejne góra, bok.
+// `cell`: w którym oczku (rząd, kolumna) koralik nawlekasz, `role`: bok / góra / dół.
+const stripCache = new Map();
+export function stripBeads(w, n) {
+  const key = `${w}|${n}`;
+  if (stripCache.has(key)) return stripCache.get(key);
+  const m = (w - 1) / 2, out = [];
+  const h = (r, c, cell, role) => out.push({ part: 'h', r, c, cell, role });
+  const v = (r, b, cell, role) => out.push({ part: 'v', r, c: b, cell, role });
+  const first = (r, c) => { const cell = [r, c]; v(r, c, cell, 'bok'); h(r + 1, c, cell, 'góra'); v(r, c + 1, cell, 'bok'); };
+  first(0, m);
+  for (let c = m + 1; c < w; c++) { const cell = [0, c]; h(1, c, cell, 'góra'); v(0, c + 1, cell, 'bok'); h(0, c, cell, 'dół'); }
+  for (let c = m - 1; c >= 0; c--) { const cell = [0, c]; h(1, c, cell, 'góra'); v(0, c, cell, 'bok'); h(0, c, cell, 'dół'); }
+  for (let r = 1; r < n; r++) {
+    const right = r % 2 === 1; // rząd 1 kończy się z lewej, więc rząd 2 idzie w prawo
+    first(r, right ? 0 : w - 1);
+    if (right) for (let c = 1; c < w; c++) { const cell = [r, c]; h(r + 1, c, cell, 'góra'); v(r, c + 1, cell, 'bok'); }
+    else for (let c = w - 2; c >= 0; c--) { const cell = [r, c]; h(r + 1, c, cell, 'góra'); v(r, c, cell, 'bok'); }
+  }
+  // Lustro w obrębie paska: kolumna c ↔ w-1-c, granica b ↔ w-b.
+  const index = new Map(out.map((b, k) => [`${b.part}${b.r},${b.c}`, k]));
+  out.forEach((b) => { b.mirror = index.get(`${b.part}${b.r},${b.part === 'h' ? w - 1 - b.c : w - b.c}`); });
+  if (stripCache.size > 40) stripCache.delete(stripCache.keys().next().value);
+  stripCache.set(key, out);
+  return out;
+}
 
 // ---------------------------------------------------------------- wektory
 
@@ -420,8 +464,13 @@ export function fixExtras(extras, count, fixColor) {
     .map((x) => {
       const kind = x.kind === 'strip' ? 'strip' : 'loop';
       const K = EXTRA_KINDS[kind];
-      const n = Math.min(K.size[1], Math.floor(x.colors.length / K.per));
-      return { at: x.at, kind, colors: x.colors.slice(0, n * K.per).map((c) => fixColor(c)), n };
+      if (kind === 'strip') {
+        const w = fixStripWidth(x.w);
+        const n = Math.min(K.size[1], stripRowsOf(w, x.colors.length));
+        return { at: x.at, kind, w, colors: x.colors.slice(0, n ? stripLength(w, n) : 0).map((c) => fixColor(c)), n };
+      }
+      const n = Math.min(K.size[1], x.colors.length);
+      return { at: x.at, kind, colors: x.colors.slice(0, n).map((c) => fixColor(c)), n };
     })
     .filter((x) => x.n >= EXTRA_KINDS[x.kind].size[0])
     .map(({ n, ...x }) => x);
@@ -432,11 +481,18 @@ export function extraAt(ball, gid) {
   return l ? l.part.extras.find((x) => x.at === l.local) || null : null;
 }
 
-// Liczba „sztuk” dodatku: koralików w pętelce albo oczek w pasku.
-export const extraSize = (x) => x.colors.length / EXTRA_KINDS[x.kind].per;
+// Liczba „sztuk” dodatku: koralików w pętelce albo rzędów oczek w pasku.
+export const extraSize = (x) => (x.kind === 'strip' ? stripRowsOf(stripWidth(x), x.colors.length) : x.colors.length);
+// Krótki opis rozmiaru: „+4” (pętelka), „2□” albo „3×2□” (pasek: szerokość × długość).
+export const extraBadge = (x) => {
+  if (x.kind !== 'strip') return `+${extraSize(x)}`;
+  const w = stripWidth(x);
+  return `${w > 1 ? `${w}×` : ''}${extraSize(x)}□`;
+};
 
 // Dodaje albo usuwa dodatek przy koraliku (z lustrzanym odbiciem, jeśli włączone).
-export function toggleExtra(ball, gid, n, color, kind = 'loop') {
+// `n`: koralików w pętelce albo rzędów paska, `w`: szerokość paska w oczkach.
+export function toggleExtra(ball, gid, n, color, kind = 'loop', w = 1) {
   const targets = [...new Set([gid, ballMirror(ball, gid)])].filter((t) => t !== null);
   if (extraAt(ball, gid)) {
     for (const t of targets) {
@@ -445,12 +501,16 @@ export function toggleExtra(ball, gid, n, color, kind = 'loop') {
     }
     return 'removed';
   }
-  const K = EXTRA_KINDS[kind] || EXTRA_KINDS.loop;
+  if (!EXTRA_KINDS[kind]) kind = 'loop';
+  const K = EXTRA_KINDS[kind];
   n = Math.max(K.size[0], Math.min(K.size[1], Math.round(n)));
+  w = fixStripWidth(w);
   for (const t of targets) {
     if (extraAt(ball, t)) continue;
     const l = locate(ball, t);
-    l.part.extras.push({ at: l.local, kind: EXTRA_KINDS[kind] ? kind : 'loop', colors: new Array(n * K.per).fill(color) });
+    l.part.extras.push(kind === 'strip'
+      ? { at: l.local, kind, w, colors: new Array(stripLength(w, n)).fill(color) }
+      : { at: l.local, kind, colors: new Array(n).fill(color) });
     l.part.extras.sort((a, b) => a.at - b.at);
   }
   return 'added';
@@ -471,7 +531,8 @@ export function extraMirrorIndex(ball, gid, k) {
   const shape = ballShape(l.part.shape), b = shape.beads[l.local];
   const a = sub(shape.corners[b.corners[1]], shape.corners[b.corners[0]]);
   if (Math.abs(a[0]) <= 1e-6) return k;
-  return x.kind === 'strip' ? k - (k % 3) + (2 - (k % 3)) : x.colors.length - 1 - k;
+  if (x.kind !== 'strip') return x.colors.length - 1 - k;
+  return stripBeads(stripWidth(x), extraSize(x))[k]?.mirror ?? k;
 }
 
 // ---------------------------------------------------------------- schemat płaski
@@ -627,15 +688,14 @@ export function extraBeads3D(x, q, base, typeOf) {
   const nrm = q.normal, tan = norm(canonAxis(q.axis));
   const out = [];
   if (x.kind === 'strip') {
-    // Płaski pasek kwadratowych oczek, prostopadły do figurki: każde oczko to bok,
-    // góra, bok, a jego dół to koralik figurki albo góra poprzedniego oczka.
-    const w = len(q.axis);
-    for (let c = 0; c < x.colors.length / 3; c++) {
-      const side = (s) => add(add(q.pos, mul(tan, (s * w) / 2)), mul(nrm, w * (c + 0.5)));
-      out.push({ pos: side(-1), axis: nrm, k: 3 * c });
-      out.push({ pos: add(q.pos, mul(nrm, w * (c + 1))), axis: tan, k: 3 * c + 1 });
-      out.push({ pos: side(1), axis: nrm, k: 3 * c + 2 });
-    }
+    // Płaski pasek kwadratowych oczek, prostopadły do figurki. Środkowa kolumna stoi
+    // na koraliku figurki; dolne koraliki bocznych oczek leżą tuż przy figurce.
+    const L = len(q.axis), w = stripWidth(x), m = (w - 1) / 2;
+    stripBeads(w, extraSize(x)).forEach((b, k) => {
+      const across = b.part === 'h' ? b.c - m : b.c - m - 0.5;
+      const out_ = b.part === 'h' ? L * (b.r === 0 ? 0.15 : b.r) : L * (b.r + 0.5);
+      out.push({ pos: add(add(q.pos, mul(tan, across * L)), mul(nrm, out_)), axis: b.part === 'h' ? tan : nrm, k });
+    });
     return out;
   }
   // Pętelka odstająca od figurki, zaczepiona o koralik.
@@ -655,6 +715,38 @@ export function extraBeads3D(x, q, base, typeOf) {
 }
 
 // ---------------------------------------------------------------- instrukcja
+
+// Pasek szerszy niż jedno oczko: linia z opisem i po linii na każdy rząd oczek.
+function stripInstructions(x, num, runsOf, plural) {
+  const w = stripWidth(x), n = extraSize(x), m = (w - 1) / 2;
+  const cells = new Map();
+  stripBeads(w, n).forEach((b, k) => {
+    const key = b.cell.join(',');
+    if (!cells.has(key)) cells.set(key, { r: b.cell[0], c: b.cell[1], colors: [] });
+    cells.get(key).colors.push(x.colors[k]);
+  });
+  const list = [...cells.values()];
+  const show = (cs) => cs.map((q) => runsOf(q.colors)).join(' | ');
+  const lines = [{
+    num,
+    text: `pasek ${w}×${n} oczek (${plural(w, 'oczko', 'oczka', 'oczek')} obok siebie, ${plural(n, 'rząd', 'rzędy', 'rzędów')}) — kwadratowe oczka jak w płaskim RAW. Środkowe oczko rzędu 1 stoi na koraliku ${x.at + 1}; boczne oczka rzędu 1 mają własny koralik u dołu. Każde oczko zamykasz na krzyż przez nowy koralik, a sąsiednie oczka dzielą boki.`,
+  }];
+  for (let r = 0; r < n; r++) {
+    const row = list.filter((q) => q.r === r);
+    let text;
+    if (r === 0) {
+      const right = row.filter((q) => q.c > m), left = row.filter((q) => q.c < m);
+      text = `środek (na koraliku ${x.at + 1}) — bok, góra, bok: ${show([row[0]])}`;
+      if (right.length) text += `; w prawo, w każdym oczku góra, bok, dół: ${show(right)}`;
+      if (left.length) text += `; przejdź przez górne koraliki z powrotem do środka i w lewo, w każdym oczku góra, bok, dół: ${show(left)}`;
+    } else {
+      const dir = r % 2 ? 'w prawo' : 'w lewo';
+      text = `${dir}: pierwsze oczko bok, góra, bok: ${show([row[0]])}${row.length > 1 ? `; dalej w każdym oczku góra, bok: ${show(row.slice(1))}` : ''}`;
+    }
+    lines.push({ num: `${num} · rz. ${r + 1}`, text });
+  }
+  return lines;
+}
 
 export function ballInstructions(ball, runText, plural) {
   const runsOf = (colors) => {
@@ -692,13 +784,15 @@ export function ballInstructions(ball, runText, plural) {
       lines.push({ sub: `${multi ? `${partName(ball, pi)}: d` : 'D'}odatki (uszka, łapki, płetwy)` });
       for (const x of [...part.extras].sort((a, b) => a.at - b.at)) {
         const num = `Przy ${x.at + 1}`;
-        if (x.kind === 'strip') {
+        if (x.kind === 'strip' && stripWidth(x) === 1) {
           const cells = [];
           for (let c = 0; c < x.colors.length / 3; c++) cells.push(`oczko ${c + 1}: ${runsOf(x.colors.slice(3 * c, 3 * c + 3))}`);
           lines.push({
             num,
             text: `pasek z ${plural(cells.length, 'oczka', 'oczek', 'oczek')} — ${cells.join('; ')}. W każdym oczku nawlecz bok, górę i bok, i zamknij na krzyż przez koralik ${x.at + 1} (w następnych oczkach — przez górę poprzedniego)`,
           });
+        } else if (x.kind === 'strip') {
+          stripInstructions(x, num, runsOf, plural).forEach((l) => lines.push(l));
         } else {
           lines.push({ num, text: `${runsOf(x.colors)} → przełóż igłę z powrotem przez koralik ${x.at + 1}` });
         }

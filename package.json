@@ -1,7 +1,7 @@
 {
   "name": "beadsdesigner",
   "version": "1.0.0",
-  "description": "Projektowanie wzorów z koralików: naszyjniki, wężyki szydełkowe i figurki 3D z podglądem na żywo.",
+  "description": "Projektowanie wzorów z koralików: naszyjniki, wężyki i figurki 3D z podglądem na żywo.",
   "scripts": {
     "start": "http-server -c-1 -p 8080 -o",
     "build": "node scripts/build-artifact.mjs",

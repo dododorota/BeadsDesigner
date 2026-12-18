@@ -6,14 +6,14 @@ import {
   fixStitch, plural, remapBeads, repeatStitchRows, stitchCount, stitchInstructions, stitchLayout, stitchMirror, stitchNeighbors, stitchThread,
 } from './stitches.js';
 import {
-  BALL_SHAPES, BODY, ballColors, ballInstructions, ballThread, ballLayout, ballMirror, ballNeighbors, ballParts3D, ballShape, extraSize, fixBall,
+  BALL_SHAPES, BODY, ballColors, ballInstructions, ballThread, ballLayout, ballMirror, ballNeighbors, ballParts3D, ballShape, extraBadge, fixBall,
   fixExtras, fixParts, locate, partAt, partJoin, partOffset, setPartShape,
 } from './ball.js';
 import { MOTIFS, fixGroups, mirrorWithMotifs, repeatWithMotifs, roleInGroup, strandSlots, trimGroups } from './motifs.js';
 
 export const MODES = {
   strand: 'Naszyjnik (sznurek)',
-  tube: 'Wężyk (bead crochet)',
+  tube: 'Wężyk (szydełkiem albo igłą)',
   stitch: 'Ścieg (peyote, brick, herringbone…)',
   ball: 'Figurka na krzyż (technika japońska)',
   figure: 'Figurka warstwami',
@@ -58,7 +58,7 @@ function exampleTube() {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < around; c++) beads.push(c < 2 ? 0 : c < 4 ? 6 : 2);
   }
-  return { around, rows, beads };
+  return { around, rows, method: 'crochet', beads };
 }
 
 // Peyote płaski: biały pasek z różowym rombem i złotym środkiem.
@@ -149,7 +149,7 @@ export function createBlankProject(mode = 'strand') {
   p.name = { strand: 'Nowy naszyjnik', tube: 'Nowy wężyk', stitch: 'Nowy ścieg', ball: 'Nowa figurka', figure: 'Nowa figurka warstwami' }[mode] || 'Nowy projekt';
   p.mode = mode;
   p.strand = { count: 300, wrap: 30, symmetric: true, pendant: '', beads: new Array(300).fill(0), groups: [] };
-  p.tube = { around: 6, rows: 40, beads: new Array(240).fill(0) };
+  p.tube = { around: 6, rows: 40, method: 'crochet', beads: new Array(240).fill(0) };
   p.stitch = blankStitch();
   p.ball = blankBall();
   p.figure = { w: 9, d: 9, h: 10, mirror: true, voxels: new Array(810).fill(EMPTY) };
@@ -189,6 +189,7 @@ export function normalizeProject(raw) {
   const t = { ...base.tube, ...(raw.tube || {}) };
   t.around = clamp(t.around, LIMITS.tubeAround);
   t.rows = clamp(t.rows, LIMITS.tubeRows);
+  t.method = t.method === 'needle' ? 'needle' : 'crochet';
   t.beads = Array.from({ length: t.around * t.rows }, (_, i) => fixColor((t.beads || [])[i] ?? 0));
   p.tube = t;
   // Wężyk ma własny tryb — w danych ściegu go nie trzymamy.
@@ -308,16 +309,16 @@ function mirrorBead(s, id) {
   return twin.start + g.n - 1 - k;
 }
 
-// Wężyk szydełkowy: układ spirali liczy silnik ściegów (ścieg „crochet”), a wężyk
-// trzyma tylko obwód, liczbę rzędów i kolory w `project.tube`.
-const crochetOf = (t) => fixStitch({ kind: 'crochet', form: 'tube', width: t.around, rows: t.rows });
+// Wężyk: układ spirali liczy silnik ściegów (ścieg „crochet”), a wężyk trzyma tylko obwód,
+// liczbę rzędów, technikę (szydełko albo igła) i kolory w `project.tube`.
+const crochetOf = (t) => fixStitch({ kind: 'crochet', form: 'tube', width: t.around, rows: t.rows, method: t.method });
 const tubeLayoutOf = (p) => stitchLayout(crochetOf(p.tube), baseBead(p, p.tube.beads));
 
 const tubeMode = {
   get: (p, id) => p.tube.beads[id],
   set: (p, id, c) => { p.tube.beads[id] = c; },
-  layout(p) {
-    return { ...tubeLayoutOf(p), marks: [], shape: 'side' };
+  layout(p, ui) {
+    return { ...tubeLayoutOf(p), marks: [], shape: 'side', thread: ui?.thread ? threadAt(p, ui) : null };
   },
   neighbors: (p, id) => stitchNeighbors(tubeLayoutOf(p), id),
   mirror: () => null,
@@ -327,13 +328,16 @@ const tubeMode = {
 // Ścieg: układ koralików liczy silnik ściegów (stitches.js) dla podstawowego koralika projektu.
 const stitchLayoutOf = (p) => stitchLayout(p.stitch, baseBead(p, p.stitch.beads));
 
-// Ścieżka nici dla kroku `ui.threadStep` (bieżący krok wyraźnie, poprzedni blado).
-export function stitchThreadAt(p, ui) {
-  const steps = stitchThread(p.stitch, stitchLayoutOf(p));
+// Ścieżka nici dla kroku `ui.threadStep` (bieżący krok wyraźnie, poprzedni blado) —
+// w trybie „Ścieg” dla ściegu, w trybie „Wężyk” dla spirali wężyka.
+export function threadAt(p, ui) {
+  const steps = p.mode === 'tube' ? stitchThread(crochetOf(p.tube), tubeLayoutOf(p)) : stitchThread(p.stitch, stitchLayoutOf(p));
   if (!steps.length) return null;
   const i = Math.max(0, Math.min(steps.length - 1, ui?.threadStep ?? 0));
-  return { label: steps[i].label, index: i, count: steps.length, main: [steps[i].path, ...(steps[i].extra || [])], faint: i > 0 ? [steps[i - 1].path] : [], marks: [] };
+  const s = steps[i];
+  return { label: s.label, tip: s.tip || '', index: i, count: steps.length, main: [s.path, ...(s.extra || [])], dashed: s.dashed || [], faint: i > 0 ? [steps[i - 1].path] : [], marks: s.mark ? [s.mark] : [] };
 }
+export const stitchThreadAt = (p, ui) => threadAt({ ...p, mode: 'stitch' }, ui);
 
 const stitchMode = {
   get: (p, id) => p.stitch.beads[id],
@@ -372,7 +376,7 @@ const ballMode = {
     const cells = lay.cells.map((c) => ({ ...c, id: c.id + off }));
     const badges = part.extras.map((x) => {
       const c = lay.cells[x.at];
-      return { x: c.x + 0.5, y: c.y + 0.5, text: x.kind === 'strip' ? `${extraSize(x)}□` : `+${extraSize(x)}` };
+      return { x: c.x + 0.5, y: c.y + 0.5, text: extraBadge(x) };
     });
     // ◆ przy oczkach, którymi ta kulka łączy się z innymi.
     const joined = new Set(ball.parts.filter((q) => q.parent === pi).map((q) => q.at));

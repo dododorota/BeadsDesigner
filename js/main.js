@@ -2,7 +2,7 @@
 
 import { BEAD_TYPES, FINISHES, SHAPES, SUGGESTED_COLORS, beadsPerGram } from './beads.js';
 import {
-  EMPTY, addShape, baseBead, beadOf, clearLayer, currentPart, setBallShape, stitchThreadAt, setStitch, stitchLayoutOf, copyLayer, countColors, createBlankProject, createProject,
+  EMPTY, addShape, baseBead, beadOf, clearLayer, currentPart, setBallShape, threadAt, setStitch, stitchLayoutOf, copyLayer, countColors, createBlankProject, createProject,
   dimensions, floodFill, motifRoleText, hollow, instructions, instructionsText, mirrorStrand, modeApi, normalizeProject,
   removePaletteColor, repeatPattern, resizeFigure, resizeStrand, resizeTube, usage,
 } from './model.js';
@@ -12,7 +12,7 @@ import { Library, openBackend, parseImport } from './storage.js';
 import { PARALLEL_PRESETS, STITCHES, hasThread, parallelBead, parallelRows, plural, rowsFromVisible, visibleRows } from './stitches.js';
 import { MOTIFS, clearMotifs, fillMotifs, groupAt, insertMotif, removeMotifAt } from './motifs.js';
 import {
-  BALL_SHAPES, EXTRA_KINDS, STRETCH, addPart, ballShape, ballThreadTip, extraAt, extraMirrorIndex, extraSize, locate, partAt, partJoin, partName,
+  BALL_SHAPES, EXTRA_KINDS, STRETCH, addPart, ballShape, ballThreadTip, extraAt, extraMirrorIndex, extraSize, fixStripWidth, locate, partAt, partJoin, partName, stripWidth,
   removePart, setPartStretch, toggleExtra,
 } from './ball.js';
 
@@ -47,6 +47,7 @@ const ui = {
   motif: { kind: 'daisy', size: 6, accent: 3, inside: false, alternate: false },
   extraKind: 'loop',
   extraSize: { loop: EXTRA_KINDS.loop.def, strip: EXTRA_KINDS.strip.def },
+  extraWidth: 1,
   ballStep: 0,
   ballPart: -1,
   partShape: 'b30',
@@ -236,7 +237,7 @@ function motifTap(id) {
 // Figurka: narzędzie motywu doczepia do koralika dodatek (uszko, łapkę) albo go usuwa.
 function extraTap(id) {
   snapshot();
-  const res = toggleExtra(project.ball, id, ui.extraSize[ui.extraKind], ui.color, ui.extraKind);
+  const res = toggleExtra(project.ball, id, ui.extraSize[ui.extraKind], ui.color, ui.extraKind, ui.extraWidth);
   toast(res === 'added' ? 'Dodatek doczepiony' : 'Dodatek usunięty');
   changed({ structure: true });
 }
@@ -336,7 +337,9 @@ function renderHover() {
     const shape = ballShape(l.part.shape);
     const [a, b] = shape.beads[l.local].faces.map((f) => shape.faceStep.get(f) + 1).sort((x, y) => x - y);
     const extra = extraAt(project.ball, id);
-    const extraText = !extra ? '' : extra.kind === 'strip' ? ` · pasek ${extraSize(extra)} oczek` : ` · pętelka ${extraSize(extra)} kor.`;
+    const extraText = !extra ? '' : extra.kind === 'strip'
+      ? ` · pasek ${stripWidth(extra) > 1 ? `${stripWidth(extra)}×` : ''}${extraSize(extra)} oczek`
+      : ` · pętelka ${extraSize(extra)} kor.`;
     const where = project.ball.parts.length ? `${partName(project.ball, l.pi)} · ` : '';
     info.textContent = `${where}Koralik ${l.local + 1} z ${shape.count} · między oczkami ${a} i ${b}${extraText} · ${name}`;
   } else if (project.mode === 'stitch') {
@@ -409,6 +412,10 @@ function renderControls() {
   $('strandPendant').value = p.strand.pendant;
   setNumber('tubeAround', p.tube.around);
   setNumber('tubeRows', p.tube.rows);
+  $('tubeMethod').value = p.tube.method;
+  // Widać ściągawkę do wybranej techniki.
+  $('tubeTipsCrochet').hidden = p.tube.method !== 'crochet';
+  $('tubeTipsNeedle').hidden = p.tube.method !== 'needle';
   setNumber('figW', p.figure.w);
   setNumber('figD', p.figure.d);
   setNumber('figH', p.figure.h);
@@ -448,6 +455,8 @@ function renderBallControls() {
   $('extraSize').min = K.size[0];
   $('extraSize').max = K.size[1];
   setNumber('extraSize', ui.extraSize[ui.extraKind]);
+  $('extraWidthField').hidden = ui.extraKind !== 'strip';
+  setNumber('extraWidth', ui.extraWidth);
   const steps = ballShape(b.shape).steps.length;
   $('ballStep').max = steps;
   ui.ballStep = Math.min(ui.ballStep, steps);
@@ -520,10 +529,22 @@ function renderStitchControls() {
   $('stitchMirrorField').hidden = tube;
   $('stitchMirror').checked = st.mirror;
   $('stitchRepeatUnit').textContent = praw ? 'klatek' : 'rzędów';
-  const thread = hasThread(st) ? stitchThreadAt(project, ui) : null;
+  renderThreadControls();
+}
+
+// Ścieżka nici — wspólny panel trybów „Ścieg” i „Wężyk”.
+function renderThreadControls() {
+  if (project.mode !== 'stitch' && project.mode !== 'tube') return;
+  const crochet = project.mode === 'tube', st = project.stitch;
+  const thread = crochet || hasThread(st) ? threadAt(project, ui) : null;
   $('stitchThread').checked = ui.thread;
   $('stitchThread').disabled = !thread;
   $('stitchThreadNav').hidden = !(ui.thread && thread);
+  $('threadPrev').setAttribute('aria-label', crochet ? 'Poprzednie okrążenie' : 'Poprzedni rząd');
+  $('threadNext').setAttribute('aria-label', crochet ? 'Następne okrążenie' : 'Następny rząd');
+  // Opis słowami bieżącego kroku — m.in. jak przejść do rzędu wyżej.
+  $('stitchThreadTip').hidden = !(ui.thread && thread?.tip);
+  $('stitchThreadTip').textContent = thread?.tip || '';
   if (thread) {
     ui.threadStep = thread.index;
     $('threadLabel').textContent = `${thread.label} · ${thread.index + 1} z ${thread.count}`;
@@ -532,17 +553,23 @@ function renderStitchControls() {
   }
   $('stitchThreadHint').textContent = !thread
     ? 'Dla tego ściegu ścieżki nici jeszcze nie rysujemy — kolejność opisuje instrukcja.'
-    : parallel
-      ? 'Dwie linie ze strzałkami to dwie końcówki drucika: przechodzą przez ten sam rząd w przeciwne strony. Przy nóżce — na zewnątrz do koralika zwrotnego i z powrotem. Cienka: poprzedni krok.'
-      : 'Gruba linia ze strzałkami: którędy idzie nić w tym rzędzie (jak w instrukcji). Cienka: poprzedni rząd.';
+    : crochet && project.tube.method === 'needle'
+      ? 'Wężyk igłą: gruba linia ze strzałkami to nić w tym okrążeniu — zygzakiem przez nowy koralik i następny koralik okrążenia niżej, i tak dookoła. W okrążeniu 1 — kółko. Cienka: poprzednie okrążenie. Na szwie spirali linia przeskakuje na drugą stronę schematu.'
+      : crochet
+      ? 'Wężyk szydełkiem — to droga szydełka: gruba linia ze strzałkami prowadzi po spirali przez koraliki okrążenia i bez przerwy przechodzi w następne. Krótkie przerywane kreski: pod który koralik okrążenia niżej wbijasz szydełko przy każdym nowym koraliku. Cienka: poprzednie okrążenie. Na szwie spirali linia przeskakuje na drugą stronę schematu.'
+      : st.kind === 'parallel'
+        ? 'Dwie linie ze strzałkami to dwie końcówki drucika: przechodzą przez ten sam rząd w przeciwne strony. Przy nóżce — na zewnątrz do koralika zwrotnego i z powrotem. Cienka: poprzedni krok.'
+        : st.kind === 'praw'
+          ? 'Gruba linia ze strzałkami: bok klatki — z podłogi w górę ścianą, przez sufit, w dół drugą ścianą i znów przez podłogę. Ściana boku 1 jest przy lewym brzegu schematu, więc przy ostatnim boku linia przeskakuje na drugą stronę. Cienka: poprzedni krok.'
+          : 'Gruba linia ze strzałkami: którędy idzie nić w tym rzędzie (jak w instrukcji). Przerywane kółko: koralik, z którego wychodzi nić na początku rzędu. Cienka: poprzedni rząd.';
 }
 
 // Przejście do innego rzędu na ścieżce nici — schemat przewija się do niego.
 function setThreadStep(i) {
   ui.threadStep = Math.max(0, i);
-  renderStitchControls();
+  renderThreadControls();
   renderChart();
-  const t = stitchThreadAt(project, ui);
+  const t = threadAt(project, ui);
   if (t) chart.reveal(t.main[0]);
 }
 
@@ -710,6 +737,12 @@ function bind() {
   bindNumber('strandWrap', (v) => resizeStrand(project, project.strand.count, v));
   bindNumber('tubeAround', (v) => resizeTube(project, v, project.tube.rows));
   bindNumber('tubeRows', (v) => resizeTube(project, project.tube.around, v));
+  $('tubeMethod').addEventListener('change', (e) => {
+    snapshot();
+    project.tube.method = e.target.value === 'needle' ? 'needle' : 'crochet';
+    ui.threadStep = 0;
+    changed({ structure: true });
+  });
   bindNumber('figW', (v) => resizeFigure(project, v, project.figure.d, project.figure.h));
   bindNumber('figD', (v) => resizeFigure(project, project.figure.w, v, project.figure.h));
   bindNumber('figH', (v) => resizeFigure(project, project.figure.w, project.figure.d, v));
@@ -764,6 +797,10 @@ function bind() {
   });
   $('extraKind').innerHTML = Object.entries(EXTRA_KINDS).map(([k, x]) => `<option value="${k}">${x.name}</option>`).join('');
   $('extraKind').addEventListener('change', (e) => { ui.extraKind = e.target.value; renderBallControls(); });
+  $('extraWidth').addEventListener('change', (e) => {
+    ui.extraWidth = fixStripWidth(e.target.value);
+    setNumber('extraWidth', ui.extraWidth);
+  });
   $('extraSize').addEventListener('change', (e) => {
     const K = EXTRA_KINDS[ui.extraKind];
     ui.extraSize[ui.extraKind] = Math.max(K.size[0], Math.min(K.size[1], Math.round(Number(e.target.value) || K.def)));
@@ -780,7 +817,7 @@ function bind() {
   $('stitchThread').addEventListener('change', (e) => {
     ui.thread = e.target.checked;
     if (ui.thread) setThreadStep(ui.threadStep);
-    else { renderStitchControls(); renderChart(); }
+    else { renderThreadControls(); renderChart(); }
   });
   $('threadPrev').addEventListener('click', () => setThreadStep(ui.threadStep - 1));
   $('threadNext').addEventListener('click', () => setThreadStep(ui.threadStep + 1));

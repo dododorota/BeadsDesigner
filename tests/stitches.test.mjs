@@ -158,8 +158,12 @@ test('ścieżka nici: te same kroki co instrukcja, punkty na koralikach', () => 
     const l = stitchLayout(st, BEAD);
     const steps = stitchThread(st, l);
     if (!hasThread(st)) { assert.equal(steps.length, 0, kind); continue; }
-    const rows = stitchInstructions(st, new Array(stitchCount(st)).fill(0), () => 'x').filter((x) => x.num);
-    assert.deepEqual(steps.map((s) => s.label), rows.map((x) => x.num), `${kind} ${form}: nazwy kroków`);
+    // Wężyk: instrukcja to kolejność nawlekania, a ścieżka idzie okrążeniami.
+    if (kind === 'crochet') assert.deepEqual(steps.map((s) => s.label), ['Okr. 1 — łańcuszek', 'Okr. 2', 'Okr. 3', 'Okr. 4']);
+    else {
+      const rows = stitchInstructions(st, new Array(stitchCount(st)).fill(0), () => 'x').filter((x) => x.num);
+      assert.deepEqual(steps.map((s) => s.label), rows.map((x) => x.num), `${kind} ${form}: nazwy kroków`);
+    }
     for (const s of steps) {
       assert.ok(s.path.filter(Boolean).length >= 2, `${kind}: ścieżka ma co najmniej odcinek`);
       for (const q of s.path.filter(Boolean)) assert.ok(q[0] >= -0.5 && q[0] <= l.width + 0.5 && q[1] >= -0.5 && q[1] <= l.height + 0.5, `${kind}: punkt na schemacie`);
@@ -286,4 +290,156 @@ test('plecionka równoległa: zmiana kształtu zostawia wzór w swoim rzędzie, 
   // Inny ścieg ↔ plecionka: obrazek przenosi się według miejsca na schemacie.
   const fromPeyote = remapBeads(fixStitch({ kind: 'square', width: 3, rows: 2 }), [1, 1, 1, 2, 2, 2], st);
   assert.deepEqual(fromPeyote, [1, 1, 1, 2, 2, 2]);
+});
+
+import { prawSteps } from '../js/stitches.js';
+
+test('PRAW/CRAW: bok po boku, każdy koralik nawleczony raz, ścieżka przez ten sam koralik co instrukcja', () => {
+  for (const sides of [3, 4, 5, 6]) {
+    const st = fixStitch({ kind: 'praw', sides, rows: 3 });
+    const steps = prawSteps(st);
+    assert.equal(steps.length, 1 + 3 * (sides + 1), `PRAW-${sides}: podłoga + boki + sufit w każdej klatce`);
+    const added = steps.flatMap((s) => s.added).sort((a, b) => a - b);
+    assert.deepEqual(added, Array.from({ length: stitchCount(st) }, (_, i) => i), `PRAW-${sides}: każdy koralik raz`);
+    const sizes = steps.filter((s) => s.part === 'side' && s.cage === 0).map((s) => s.added.length);
+    assert.deepEqual(sizes, [3, ...Array(sides - 2).fill(2), 1], 'pierwszy bok 3 koraliki, środkowe 2, ostatni 1');
+    // Bok to oczko: nić przechodzi przez 4 różne koraliki (podłoga, 2 ściany, sufit).
+    for (const s of steps.filter((x) => x.part === 'side')) assert.equal(new Set(s.through.slice(0, 4).map(([id]) => id)).size, 4);
+    // Nić przechodzi tylko przez koraliki, które już są albo właśnie je nawlekasz.
+    const have = new Set();
+    for (const s of steps) {
+      s.added.forEach((id) => have.add(id));
+      for (const [id] of s.through) assert.ok(have.has(id), `PRAW-${sides} ${s.label}: koralik ${id} już jest`);
+    }
+  }
+  // CRAW: pierwszy bok — w górę ścianą 2, w lewo przez sufit 1, w dół ścianą 1, przez podłogę 1 i 2.
+  const st = fixStitch({ kind: 'praw', sides: 4, rows: 2 });
+  assert.deepEqual(prawSteps(st)[1].through, [[5, 1], [8, -1], [4, -1], [0, 1], [1, 1]]);
+  assert.ok(hasThread(st));
+});
+
+test('wycięty kształt w brick i peyote: podpowiedzi „Brzeg” przy zmniejszeniach i zwiększeniach', () => {
+  const lines = (st, beads) => stitchInstructions(st, beads, (r) => `${r.n}×${r.color}`).filter((l) => l.num);
+  // Prostokąt bez wycięcia: żadnych podpowiedzi.
+  for (const kind of ['brick', 'peyote']) {
+    const st = fixStitch({ kind, width: 8, rows: 4 });
+    assert.ok(lines(st, new Array(stitchCount(st)).fill(1)).every((l) => !l.text.includes('Brzeg')), kind);
+  }
+  // Brick: romb — rzędy 4–6 wcięte; w rzędzie 4 (←) start z prawej bez zwiększenia, koniec z lewej o 1 mostek wcześniej.
+  const st = fixStitch({ kind: 'brick', width: 8, rows: 6 });
+  const b = new Array(48).fill(1);
+  const cut = (r, cs) => cs.forEach((c) => { b[r * 8 + c] = -1; });
+  cut(3, [0, 7]); cut(4, [0, 1, 6, 7]); cut(5, [0, 1, 2, 5, 6, 7]);
+  const l = lines(st, b);
+  assert.ok(!l[1].text.includes('Brzeg') && !l[2].text.includes('Brzeg'));
+  assert.match(l[3].text, /Brzeg: początek bez zwiększenia.*zmniejszenie na końcu: skończ rząd 1 mostek przed brzegiem/);
+  // Brick: rząd 1 krótszy z prawej o 3, rząd 2 wcięty o 2 z lewej (koniec rzędu ←) i wystający z prawej o 4 poza ostatni mostek.
+  const b2 = new Array(24).fill(1);
+  [8, 9].forEach((i) => { b2[i] = -1; });
+  [5, 6, 7].forEach((i) => { b2[i] = -1; });
+  const l2 = lines(fixStitch({ kind: 'brick', width: 8, rows: 3 }), b2);
+  assert.match(l2[1].text, /zwiększenie na początku o 4 koraliki: 2 koraliki na pierwszy mostek, a 3 koraliki wystające dalej dorób jak ladder.*zmniejszenie na końcu: skończ rząd 2 mostki/);
+  // Peyote: rząd 7 węższy o 1 koralik z obu stron.
+  const sp = fixStitch({ kind: 'peyote', width: 10, rows: 5 });
+  const p = new Array(50).fill(1);
+  [30, 31, 32, 38, 39].forEach((i) => { p[i] = -1; });
+  const lp = lines(sp, p);
+  assert.equal(lp[5].num, 'Rz. 7 ←');
+  assert.match(lp[5].text, /zmniejszenie na początku o 1 koralik: nie dodawaj go.*zmniejszenie na końcu o 1 koralik/);
+  // W rurce brzegów nie ma.
+  const tube = fixStitch({ kind: 'brick', form: 'tube', width: 8, rows: 6 });
+  assert.ok(lines(tube, b).every((x) => !x.text.includes('Brzeg')));
+});
+
+test('wężyk: ścieżka szydełka po spirali, kreski do koralika okrążenie niżej', () => {
+  const st = fixStitch({ kind: 'crochet', width: 6, rows: 5 });
+  const l = stitchLayout(st, BEAD);
+  const steps = stitchThread(st, l);
+  const at = (id) => [l.cells[id].x + 0.5, l.cells[id].y + 0.5];
+  assert.equal(steps.length, 5);
+  // Okrążenie 3 zaczyna się od ostatniego koralika okrążenia 2 i idzie przez koraliki 12–17.
+  const pts = steps[2].path.filter(Boolean);
+  assert.deepEqual(pts[0], at(11));
+  assert.deepEqual(pts.slice(1), [12, 13, 14, 15, 16, 17].map(at));
+  // Ostatni koralik okrążenia leży tuż obok pierwszego koralika następnego (spirala bez skoku).
+  for (let r = 0; r < 4; r++) {
+    const a = l.cells[r * 6 + 5], b = l.cells[(r + 1) * 6];
+    const dx = Math.abs(a.x - b.x), wrap = Math.min(dx, l.period - dx);
+    assert.ok(wrap <= 1.01 && Math.abs(a.y - b.y) === 1, `okrążenie ${r + 1} → ${r + 2}`);
+  }
+  // Kreski: od nowego koralika do koralika 6 wcześniej (okrążenie niżej), bez przecinania schematu na szwie.
+  assert.equal(steps[0].dashed.length, 0, 'łańcuszek nie ma kresek');
+  for (const d of steps[2].dashed) {
+    assert.ok(Math.abs(d[0][0] - d[1][0]) < l.period / 2);
+    assert.equal(d[1][1] - d[0][1], 1, 'kreska w dół o okrążenie');
+  }
+  assert.ok(steps[2].dashed.length >= 5);
+});
+
+test('wężyk igłą: kółko, potem zygzak przez nowy koralik i następny koralik okrążenia niżej; instrukcja okrążeniami', () => {
+  const st = fixStitch({ kind: 'crochet', width: 4, rows: 5, method: 'needle' });
+  assert.equal(st.method, 'needle');
+  assert.equal(fixStitch({ kind: 'crochet', width: 4, rows: 5 }).method, 'crochet', 'domyślnie szydełko');
+  const l = stitchLayout(st, BEAD);
+  const steps = stitchThread(st, l);
+  const at = (id) => [l.cells[id].x + 0.5, l.cells[id].y + 0.5];
+  assert.equal(steps.length, 5);
+  assert.equal(steps[0].label, 'Okr. 1 — kółko');
+  assert.deepEqual(steps[0].path.filter(Boolean), [0, 1, 2, 3, 0].map(at));
+  // Okrążenie 3: igła wychodzi z koralika 3, potem 8 → 4, 9 → 5, 10 → 6, 11 → 7.
+  assert.deepEqual(steps[2].path.filter(Boolean), [3, 8, 4, 9, 5, 10, 6, 11, 7].map(at));
+  // Nowy koralik leży w szczelinie: koralik, z którego wychodzi nić, i ten, przez który przechodzi, to jego sąsiedzi pod nim.
+  for (let i = 8; i < 12; i++) {
+    const n = l.neighbors[i];
+    assert.ok(n.includes(i - 4) && n.includes(i - 5), `koralik ${i}`);
+  }
+  // Instrukcja: okrążenie po okrążeniu, w kolejności dodawania (nie od końca jak przy szydełku), te same nazwy co ścieżka.
+  const beads = Array.from({ length: 20 }, (_, i) => (i < 4 ? 1 : 2));
+  const lines = stitchInstructions(st, beads, (r) => `${r.n}×${r.color}`);
+  assert.equal(lines[0].head, 'Wężyk igłą (bez szydełka)');
+  const rows = lines.filter((x) => x.num);
+  assert.deepEqual(rows.map((x) => x.num), steps.map((s) => s.label));
+  assert.match(rows[0].text, /^4×1 — zamknij w kółko/);
+  assert.match(rows[1].text, /^4×2 — po każdym koraliku/);
+});
+
+test('przejście do rzędu wyżej: opis i kółko na koraliku, z którego wychodzi nić', () => {
+  const at = (l, W) => (r, c) => { const q = l.cells[r * W + c]; return [q.x + 0.5, q.y + 0.5]; };
+  // Peyote parzyste: rząd zaczyna się od koralika, na którym skończył się poprzedni.
+  const st = fixStitch({ kind: 'peyote', width: 14, rows: 18 });
+  const l = stitchLayout(st, BEAD);
+  const steps = stitchThread(st, l);
+  assert.match(steps[0].tip, /Nawlecz 14 koralików rzędów 1–2/);
+  for (let i = 1; i < steps.length; i++) {
+    const prev = steps[i - 1].path.filter(Boolean);
+    assert.deepEqual(steps[i].mark, prev[prev.length - 1], `${steps[i].label}: kółko tam, gdzie skończył się poprzedni rząd`);
+    assert.deepEqual(steps[i].path[0], steps[i].mark, 'linia zaczyna się od tego koralika');
+    assert.match(steps[i].tip, /^Przejście do rzędu wyżej: .*Zawróć/);
+  }
+  assert.match(steps[1].tip, /w lewo/);
+  assert.match(steps[2].tip, /w prawo/);
+  // Peyote nieparzyste: w rzędach ← pierwszy koralik zahacza się o nitkę na brzegu niżej.
+  const so = fixStitch({ kind: 'peyote', width: 7, rows: 6 });
+  const lo = stitchLayout(so, BEAD);
+  const odd = stitchThread(so, lo);
+  const r3 = odd[1];
+  assert.equal(r3.label, 'Rz. 3 ←');
+  assert.match(r3.tip, /nieparzysta liczba kolumn.*zahacz/);
+  assert.deepEqual(r3.path[0], at(lo, 7)(0, 6), 'nić wychodzi z ostatniego nawleczonego koralika');
+  assert.deepEqual(r3.path[1], at(lo, 7)(1, 6), 'nowy koralik na brzegu');
+  assert.ok(r3.path[2][0] > r3.path[1][0] && r3.path[2][1] > r3.path[1][1], 'pętelka na zewnątrz i w dół');
+  assert.match(odd[2].tip, /Zawróć/, 'rząd → zawraca zwyczajnie');
+  for (const s of odd) for (const q of s.path.filter(Boolean)) assert.ok(q[0] <= lo.width + 0.5 && q[1] <= lo.height + 0.5);
+  // Square: przed nowym rzędem nić wraca przez cały rząd poniżej (przerywana), kółko na lewym koraliku.
+  const sq = fixStitch({ kind: 'square', width: 5, rows: 3 });
+  const ls = stitchLayout(sq, BEAD);
+  const s2 = stitchThread(sq, ls)[1];
+  assert.deepEqual(s2.dashed[0], [4, 3, 2, 1, 0].map((c) => at(ls, 5)(0, c)));
+  assert.deepEqual(s2.mark, at(ls, 5)(0, 0));
+  // Brick i herringbone mają opis przejścia, w rurce — step up / zamknięcie okrążenia.
+  for (const kind of ['brick', 'herringbone']) {
+    assert.match(stitchThread(fixStitch({ kind, width: 6, rows: 3 }), stitchLayout(fixStitch({ kind, width: 6, rows: 3 }), BEAD))[1].tip, /Przejście do rzędu wyżej/);
+    const tb = fixStitch({ kind, form: 'tube', width: 6, rows: 3 });
+    assert.match(stitchThread(tb, stitchLayout(tb, BEAD))[1].tip, /Na końcu okrążenia/);
+  }
 });

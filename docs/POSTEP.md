@@ -39,13 +39,16 @@ Aktualizujemy go przy każdym etapie pracy (checkpoint), najnowsze wpisy są na 
 
 **Do zrobienia — następna sesja (do wyboru)**
 - [ ] Poprawki po teście na iPadzie (najpierw to, jeśli są uwagi)
-- [ ] Ograniczenia z list niżej (np. ścieżka nici dla PRAW/CRAW, pasek z oczek szerszy niż jedno oczko)
+- [x] Ścieżka nici dla PRAW/CRAW (2026-11-20)
+- [x] Pasek z oczek szerszy niż jedno oczko (2026-11-21)
+- [x] Zmniejszenia i zwiększenia na brzegu wyciętego kształtu w peyote/brick (2026-11-21)
+- [ ] Ograniczenia z list niżej (np. owocki z listkami, ścieżka nici przez puste miejsca)
 - [ ] 💡 Konstrukcje z rurek, import zdjęcia → wzór, kolory Miyuki/Toho z numerami
 
 **Git:** Claude nie robi commitów, gałęzi ani `git push` — wszystko zostaje lokalnie, Dorota commituje sama.
 
 **Jak zacząć jutro:** przeczytać tę sekcję, sprawdzić `git status` / `git log` (gałąź `main` śledzi `origin/main`),
-uruchomić `npm test` (68 testów) i zapytać Dorotę o wyniki testu na iPadzie oraz wybór z listy wyżej.
+uruchomić `npm test` (77 testów) i zapytać Dorotę o wyniki testu na iPadzie oraz wybór z listy wyżej.
 
 <details>
 <summary>Rozważane drogi instalacji (archiwum decyzji)</summary>
@@ -95,6 +98,8 @@ perełki 4 mm w „ścianach”).
 | Schemat naszyjnika: wiersze z odstępami, cienka nitka z końca wiersza do początku następnego (to jedna nitka, nie rzędy) | ✅ |
 | Wężyk szydełkowy (bead crochet), 3–16 na obwodzie, spirala z przesunięciem o pół koralika | ✅ (od 2026-10-17 liczony przez silnik ściegów) |
 | Wężyk: ściągawka „Jak zrobić wężyk szydełkowy” w panelu | ✅ |
+| Wężyk: droga szydełka na schemacie okrążenie po okrążeniu (spirala) i kreski do koralika okrążenie niżej | ✅ (2026-11-21) |
+| Wężyk igłą (bez szydełka): technika do wyboru; kółko, potem po koraliku przez następny koralik okrążenia niżej — ścieżka (zygzak), instrukcja okrążeniami i ściągawka | ✅ (2026-11-21) |
 | Figurka warstwami (woksele) — tryb „Warstwy”, zostaje dla starszych projektów | ✅ |
 | Ścieg: peyote, brick, herringbone, square/krosno, ladder — płasko albo w rurkę | ✅ |
 | Ścieg: RAW / na krzyż płaski — oczka z 4 koralików, poziome i pionowe na przemian; instrukcja i ścieżka nici oczko po oczku | ✅ |
@@ -106,7 +111,8 @@ perełki 4 mm w „ścianach”).
 | Schemat ściegu: koraliki obrócone jak otwór (poziomo, pionowo, jodełka), rzędy numerowane jak w danym ściegu | ✅ |
 | Podgląd 3D ściegu: płaska robótka albo rurka; PRAW na prawdziwym wielokącie | ✅ |
 | Instrukcja ściegu rząd po rzędzie (kierunek pracy, start ladder / rzędy 1–2 peyote, klatki PRAW) | ✅ |
-| Ścieżka nici na schemacie rząd po rzędzie (◀ ▶): peyote, brick, herringbone, square, ladder — płasko i w rurkę; RAW oczko po oczku; plecionka — dwie końcówki drucika w przeciwne strony i nóżki; frędzle | ✅ (bez PRAW/CRAW i wężyka) |
+| Ścieżka nici na schemacie rząd po rzędzie (◀ ▶): peyote, brick, herringbone, square, ladder — płasko i w rurkę; RAW oczko po oczku; CRAW/PRAW bok po boku i sufit; wężyk okrążeniami (droga szydełka albo zygzak igły); plecionka — dwie końcówki drucika w przeciwne strony i nóżki; frędzle | ✅ |
+| Przejście do rzędu wyżej przy ścieżce nici: kółko na koraliku, z którego wychodzi nić, i opis zawracania (peyote — też nieparzysta liczba kolumn z zahaczeniem o nitkę; brick, herringbone, square; w rurce step up) | ✅ (2026-11-21) |
 | Odbicie lewo–prawo, powielanie rzędów/klatek, wypełnianie z zawijaniem w rurce | ✅ |
 | Motywy na naszyjniku: stokrotka (4–10 płatków + środek), pętelka (3–40), frędzel (2–40, z koralikiem zwrotnym) | ✅ |
 | Motyw „Owocek”: szypułka na nitce + owoc z 1–12 koralików pod nią (3 = truskawka/malina, 1 = cytrynka); igła wraca przez szypułkę | ✅ |
@@ -123,6 +129,7 @@ perełki 4 mm w „ścianach”).
 | Odbicie lewo–prawo (lustrzany koralik po drugiej stronie twarzy) | ✅ |
 | Dodatki: pętelka 2–16 koralików doczepiona do koralika (uszko, łapka, płetwa), z lustrem | ✅ |
 | Dodatki: pasek z oczek 1–8 kwadratowych oczek (płaskie uszko, płetwa) — instrukcja oczko po oczku | ✅ |
+| Szeroki pasek z oczek: 1, 3, 5 albo 7 oczek obok siebie (jak płaski RAW), środkowe oczko na koraliku figurki; instrukcja rząd po rzędzie, lustro, 3D | ✅ (2026-11-21) |
 | Kilka kulek w figurce: „Doczep kulkę do oczka N” (do tułowia albo innej kulki), do 9 kulek, każda z własnym rozmiarem i wydłużeniem | ✅ |
 | Kulka z boku dostaje lustrzaną parę („Łapka lewa/prawa”); malowanie i dodatki odbijają się na parę | ✅ |
 | Wybór kulki na schemacie, nazwa, usuwanie (z parą i tym, co do niej doczepione); stuknięcie w kulkę w 3D przełącza schemat | ✅ |
@@ -201,8 +208,9 @@ Wymagany iPadOS 16.4 lub nowszy (import map w Safari).
 - **Kulki doczepiane** są osobnymi kulkami zszywanymi oczkami — nie wyrastają z tułowia jedną nicią. Kulka nie obraca się
   (przód zostaje z przodu), więc łączy się tym oczkiem, które akurat patrzy w stronę rodzica; aplikacja wybiera
   oczko o tej samej liczbie koralików, jeśli jest prawie tak samo dobrze ustawione.
-- **Pasek z oczek** to oczka po 4 koraliki w jednym rzędzie, prostopadle do figurki; nie ma zwężania, wachlarza
-  ani pasków szerszych niż jedno oczko (np. płetwa z 3 oczek obok siebie).
+- **Pasek z oczek** to prostokąt kwadratowych oczek (1–7 obok siebie, zawsze nieparzyście), prostopadle do figurki;
+  nie ma zwężania ani wachlarza. Szeroki pasek trzyma się figurki tylko środkowym oczkiem — boczne oczka rzędu 1
+  mają własny dolny koralik i nie są przyszyte do figurki.
 - **Kolejność oczek** jest wyliczana automatycznie (pierścieniami od przodu) — może różnić się od schematu z internetu.
 - **Mieszane rozmiary** (np. większe oczka 8/0) rysują się we właściwym rozmiarze, ale bryła liczona jest dla najczęstszego koralika.
 - Ścieżka nici pokazuje jedno oczko naraz na schemacie płaskim; nie ma jej w podglądzie 3D ani dla dodatków.
@@ -230,14 +238,15 @@ Wymagany iPadOS 16.4 lub nowszy (import map w Safari).
   i w lewo; ścieżka nici rysuje kółko przez 4 koraliki oczka, bez kierunku obiegu (zgodnie/przeciwnie do zegara na zmianę).
 - **Ścieżka nici** jest uproszczona: linia przez środki koralików (w ladder i brick przez ich końce), bez pętli
   i zawiązywania nowej nici. Square rysujemy jak square stitch — na krośnie nić idzie inaczej (przez cały rząd tam i z powrotem).
-  PRAW/CRAW (nić w głąb klatek) i wężyk (szydełko) nie mają ścieżki.
+  Wężyk pokazuje drogę szydełka (kolejność koralików i oczko, w które się wbijasz), nie ruch szydełka w oczku. W PRAW/CRAW ściana boku 1 jest przy lewym brzegu schematu, więc w ostatnim boku linia przeskakuje.
 - **Plecionka równoległa:** rzędy są wyśrodkowane, a nóżki leżą prosto w linii rzędu (na prawdziwej robótce opadają
   albo są zgięte). Nóżka ma jeden koralik zwrotny na końcu — stopy z 3 koralików (palce żabki) maluje się kolorem
   na końcu nóżki. Oczy na słupkach (krab), skrzydła z pętelek (ważka) i kulka-odwłok (pajączek z dużym koralikiem)
   to przybliżenia nóżkami. Przy dwóch warstwach nóżki wychodzą ze spodu; wierzch i spód mają tyle samo rzędów.
   Długość drucika w instrukcji to szacunek dla koralików 11/0.
-- **Wycięty kształt (gumka w ściegu):** ścieżka nici dalej przechodzi przez puste miejsca; w peyote i brick instrukcja
-  nie mówi, jak zrobić ubytek (zmniejszenie) na brzegu — pokazuje tylko, które koraliki są w rzędzie.
+- **Wycięty kształt (gumka w ściegu):** ścieżka nici dalej przechodzi przez puste miejsca. W płaskim peyote i brick
+  instrukcja ma podpowiedź „Brzeg” (zmniejszenie/zwiększenie na początku i końcu rzędu) — liczona tylko ze skrajnych
+  koralików rzędu; dziury w środku rzędu i rurki jej nie dostają. W peyote zwiększenie o więcej niż 1 opisujemy ogólnie.
 - **Frędzle** zaczynają się u góry; puste miejsce na górze frędzla oznacza gołą nitkę.
 
 ---
@@ -300,6 +309,67 @@ Wymagany iPadOS 16.4 lub nowszy (import map w Safari).
 ---
 
 ## Dziennik
+
+### 2026-11-21 — Przejście do rzędu wyżej
+- Uwaga Doroty (zrzut peyote 14 kolumn): linia kończy się na brzegu i nie wiadomo, co zrobić z nicią i koralikami, żeby przejść do rzędu wyżej.
+- Kroki ścieżki mają teraz `tip` (opis słowami pod ◀ ▶) i `mark` (przerywane kółko na koraliku, z którego wychodzi nić).
+- Peyote: rzędy 1–2 (co nawlec), zwykłe zawracanie (nawlecz pierwszy koralik, przez najbliższy wystający); przy nieparzystej
+  liczbie kolumn w rzędach ← pierwszy koralik nie ma o co się zaczepić — zahaczenie o nitkę na brzegu niżej (pętelka na linii).
+  W rurce — step up. Brick: rząd 1 ladder, potem 2 koraliki pod pierwszy mostek; w rurce zamknięcie okrążenia.
+  Herringbone: zawracanie przez skrajną kolumnę; w rurce step up (skręcony — o 1 koralik). Square: przed nowym rzędem nić
+  wraca przez cały rząd poniżej (przerywana linia) — wzmacnia go i wychodzi z lewego koralika.
+- Testy: 77 (1 nowy). Sprawdzone w przeglądarce: peyote 14 kolumn (kółko i opis) i 13 kolumn (zahaczenie).
+
+### 2026-11-21 — Wężyk igłą, bez szydełka
+- Uwaga Doroty: wężyk nie robi się tylko szydełkiem — są tutoriale bez szydełka, a wężyk na 4 koraliki robi się igłą.
+- `project.tube.method`: `crochet` (domyślnie, stare pliki) albo `needle`; wybór „Technika” w panelu Wężyk.
+  Struktura i schemat bez zmian (ta sama spirala z przesunięciem o pół koralika) — zmienia się kolejność pracy.
+- Igłą: okrążenie 1 to kółko; dalej po 1 koraliku i przez następny koralik okrążenia niżej (W koralików wcześniej) —
+  nowy koralik wpada w szczelinę między dwoma koralikami poniżej. Ścieżka: zygzak nowy → niżej → nowy…
+  Instrukcja okrążenie po okrążeniu w kolejności dodawania (przy szydełku zostaje lista nawlekania od końca).
+- Opisy trybu nie mówią już „szydełkowy”; ściągawka „Jak zrobić wężyk igłą” (widać tę do wybranej techniki).
+- Testy: 76 (2 nowe). Sprawdzone w przeglądarce: wężyk igłą 4 × 12 — zygzak, instrukcja, ściągawka.
+
+### 2026-11-21 — Ścieżka w wężyku
+- Uwaga Doroty: w trybie „Wężyk” nie było linii pokazującej, jak idzie nić (wężyk był celowo bez ścieżki — szydełko, nie igła).
+- `stitchThread` dla ściegu `crochet`: krok = okrążenie; gruba linia po spirali od ostatniego koralika poprzedniego
+  okrążenia przez koraliki okrążenia (na szwie spirali przeskakuje), przerywane kreski — od każdego nowego koralika
+  do koralika okrążenie niżej, pod który wbijasz szydełko. Okrążenie 1 to łańcuszek.
+- `threadAt` w `js/model.js` liczy ścieżkę dla trybu „Ścieg” albo „Wężyk”; blok „Ścieżka nici” to teraz osobny panel
+  wspólny dla obu trybów (w „Ścieg” wygląda jak wcześniej, tylko jako własny panel pod ustawieniami ściegu).
+- Schemat: przerywane linie mają ciemną obwódkę — wcześniej znikały na koralikach w kolorze linii (dotyczy też figurek).
+- Testy: 74 (2 nowe). Sprawdzone w przeglądarce: wężyk 6 × 60, okrążenia 3 i 58, panel w trybach Ścieg/Wężyk.
+
+### 2026-11-21 — Brzegi wyciętego kształtu w peyote i brick
+- Wybór Doroty z listy ograniczeń: instrukcja nie mówiła, jak zrobić zmniejszenie na brzegu wyciętego kształtu.
+- `brickEdges` / `peyoteEdges` w `js/stitches.js`: każdy rząd porównany z rzędem poniżej, osobno na początku i końcu
+  (zależnie od kierunku). Brick: zwykły rząd zaczyna się od zwiększenia (2 koraliki na pierwszy mostek — proste brzegi,
+  dopisane do opisu ściegu); podpowiedź tylko, gdy jest inaczej — bez zwiększenia, wcięcie o k mostków, koraliki
+  wystające dalej (dorobić jak ladder), zwiększenie na końcu. Peyote: zwykły brzeg to zygzak o kolumnę; wcięcie —
+  zmniejszenie (przejść zygzakiem przez poprzednie rzędy), wystawanie — zwiększenie (nawlec i zawrócić).
+- Linia rzędu dostaje dopisek „Brzeg: …”; prostokąty bez wycięcia i rurki wyglądają jak dotąd.
+- Testy: 72 (1 nowy). Sprawdzone w przeglądarce: brick 8×6 z wyciętymi rogami — podpowiedź tylko w rzędzie 5.
+
+### 2026-11-21 — Szeroki pasek z oczek
+- Wybór Doroty z listy ograniczeń: pasek z oczek szerszy niż jedno oczko (np. płetwa z 3 oczek obok siebie).
+- Pasek to teraz siatka jak w płaskim RAW: szerokość `w` (1, 3, 5, 7) × długość n. Środkowe oczko rzędu 1 stoi na
+  koraliku figurki, boczne oczka rzędu 1 mają własny dół; dalsze rzędy na zmianę w prawo i w lewo.
+- `stripBeads(w, n)` w `js/ball.js` podaje koraliki w kolejności nawlekania (= kolejność kolorów), ich miejsce w siatce
+  i lustrzany koralik; z niego korzysta 3D, lustro i instrukcja (dla w > 1 — linia na każdy rząd oczek).
+- Zapis: dodatek ma pole `w`; stare pliki (bez `w`) to pasek o szerokości 1 i układają się dokładnie jak wcześniej.
+- Panel: nowe pole „Szerokość (oczek)” przy pasku; na schemacie znaczek „3×2□”.
+- Testy: 71 (2 nowe). Sprawdzone w przeglądarce: pasek 3×3 z lustrem po obu stronach, instrukcja, zużycie, 3D.
+
+### 2026-11-20 — Ścieżka nici w CRAW/PRAW
+- Wybór Doroty z listy ograniczeń: ścieżka nici dla PRAW/CRAW.
+- `prawSteps` w `js/stitches.js`: klasyczna kolejność jedną igłą — podłoga 1 w kółko, potem każda klatka bok po boku
+  (bok = oczko RAW: podłoga, dwie ściany, sufit; nowe koraliki 3, potem po 2, w ostatnim boku 1), na końcu przejście
+  przez cały sufit. Ten sam opis rysuje ścieżkę i pisze instrukcję, więc kroki „Kl. 1 bok 1”, „Kl. 1 sufit”… zgadzają się.
+- Ścieżka idzie przez każdy koralik od końca do końca, strzałki pokazują kierunek (w górę/w dół ściany). Ściana boku 1
+  leży przy lewym brzegu schematu, więc w ostatnim boku i przy suficie linia się przerywa i przeskakuje (jak w innych rurkach).
+- Instrukcja PRAW: zamiast „Ściany / Sufit” dla całej klatki — linia na każdy bok (kolory nowych koralików i którędy przejść).
+- Testy: 69 (1 nowy: każdy koralik nawleczony raz, nić przechodzi tylko przez koraliki, które już są, 3/2/…/1 nowe w bokach).
+  Sprawdzone w przeglądarce na CRAW: bok 1, ostatni bok i sufit — bez błędów w konsoli.
 
 ### 2026-10-19 (noc) — Nowe techniki z inspiracji (lokalnie, bez commita)
 - Dorota wrzuciła ~400 inspiracji i poprosiła o dodanie, co się da; decyzje podejmowałam sama (Dorota spała).

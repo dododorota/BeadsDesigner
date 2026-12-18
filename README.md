@@ -11,7 +11,7 @@ Postęp prac, plan i podjęte decyzje: **[docs/POSTEP.md](docs/POSTEP.md)**.
 | Tryb | Co projektujesz | Jak wygląda schemat |
 | --- | --- | --- |
 | **Naszyjnik** | pojedynczy sznurek koralików, np. 300 szt. 11/0 ≈ 42 cm, z motywami: stokrotki (daisy chain), pętelki, frędzle, owocki (truskawki, winogrona, cytrynki) | koraliki ułożone wierszami; motywy w obwódce; trójkąt pokazuje środek naszyjnika |
-| **Wężyk** | wężyk szydełkowy z koralikami (bead crochet), 3–16 na obwodzie | rozwinięty wężyk — każdy rząd przesunięty o pół koralika, dokładnie jak w spirali na prawdziwym wężyku |
+| **Wężyk** | wężyk z koralików — szydełkiem (bead crochet) albo igłą, bez szydełka (np. 4 na obwodzie), 3–16 na obwodzie | rozwinięty wężyk — każdy rząd przesunięty o pół koralika, dokładnie jak w spirali na prawdziwym wężyku |
 | **Ścieg** | peyote, brick, herringbone (też skręcony), square/krosno, ladder, RAW / na krzyż płaski, CRAW i PRAW-3…6 — płasko albo w rurkę; plecionka równoległa na drucik (żabka, krab, jaszczurka, rybka w dwóch warstwach); frędzle na agrafkę | koraliki ułożone i obrócone jak w danym ściegu (przesunięte kolumny, jodełka, klatki, rzędy różnej długości); gumką wycinasz kształt; instrukcja rząd po rzędzie |
 | **Figurka** | figurka w technice japońskiej (na krzyż): kulka z oczek, 30–480 koralików; do tułowia doczepiasz kolejne kulki (głowa, łapki, ogonek), a do koralików — pętelki i paski z oczek (uszy, płetwy) | schemat jak z Pinteresta: oczko 1 w środku, pierścienie oczek, tył jako obwód; maluj też stuknięciem w podgląd 3D |
 | **Warstwy** | starszy sposób na figurkę: bryła budowana warstwami | jeden poziomy plaster naraz, blade kropki to warstwa poniżej |
@@ -31,13 +31,13 @@ figurkę na krzyż (np. żabkę z przykładu) albo figurkę warstwami.
   albo wybierasz gotowy; dwie warstwy dają bryłkę. Instrukcja podaje długość drucika, ścieżka pokazuje obie końcówki.
 - **Figurki na krzyż**: kilka kulek w jednej figurce — „Doczep kulkę do oczka N” (kulka z boku dostaje lustrzaną parę),
   każda kulka z własnym rozmiarem i wydłużeniem; instrukcja mówi, którymi oczkami je zszyć. Dodatki przy koraliku:
-  pętelka albo pasek z kwadratowych oczek.
+  pętelka albo pasek z kwadratowych oczek — wąski albo szeroki na 3–7 oczek (płetwa, duże ucho).
 - **Figurki warstwami**: gotowe bryły (kula/jajo, walec, stożek, prostopadłościan), „Wydrąż środek”, kopiowanie warstwy, podgląd „do tej warstwy”, żeby zobaczyć, jak figurka rośnie.
 - **Koraliki**: każdy koralik w palecie ma własny kolor, kształt i rozmiar — okrągłe 15/0–6/0, Delica, Treasure, Aiko,
   demi round, kostki, trójkąty, rurki 3–12 mm, krople i magatamy, Tila, bicone, perełki — oraz wykończenie
   (nieprzezroczysty, przezroczysty, matowy, perłowy, metaliczny). Widać je na schemacie i w podglądzie 3D.
 - **Zużycie**: liczba koralików każdego rodzaju i przybliżona waga w gramach.
-- **Ścieżka nici**: na schemacie ściegu rząd po rzędzie (◀ ▶) widać, którędy idzie nić; w figurce — dla wybranego oczka,
+- **Ścieżka nici**: na schemacie ściegu rząd po rzędzie (◀ ▶) widać, którędy idzie nić, a w wężyku — okrążenie po okrążeniu droga szydełka albo zygzak igły; w figurce — dla wybranego oczka,
   razem z koralikiem, przez który przekładasz drugą końcówkę żyłki na krzyż.
 - **Instrukcja**: kolejność nawlekania (naszyjnik, wężyk — od końca) albo warstwy rząd po rzędzie (figurka); można ją skopiować.
 - **Moje projekty**: wiele projektów na urządzeniu, z miniaturkami; otwórz, duplikuj, usuń. Projekt zapisuje się sam

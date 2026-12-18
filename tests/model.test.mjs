@@ -141,3 +141,28 @@ test('schemat naszyjnika: odstęp między wierszami i nitka łącząca wiersze',
   assert.deepEqual(first.at(-1), [lay.cells[wrap].x + 0.5, lay.cells[wrap].y + 0.5], 'do pierwszego koralika następnego');
   assert.ok(lay.cells.every((c) => c.y + 1 <= lay.height + 1e-9));
 });
+
+import { threadAt } from '../js/model.js';
+
+test('ścieżka nici w trybie „Wężyk”: okrążenia wężyka, nie ściegu', () => {
+  const p = createProject();
+  p.mode = 'tube';
+  const t = threadAt(p, { threadStep: 1 });
+  assert.equal(t.count, p.tube.rows);
+  assert.equal(t.label, 'Okr. 2');
+  assert.ok(t.dashed.length > 0);
+  assert.ok(modeApi.tube.layout(p, { thread: true, threadStep: 0 }).thread);
+  assert.equal(modeApi.tube.layout(p, { thread: false }).thread, null);
+});
+
+test('wężyk: technika zapisuje się z projektem, stare pliki to szydełko', () => {
+  const p = createProject();
+  p.tube.method = 'needle';
+  assert.equal(normalizeProject(JSON.parse(JSON.stringify(p))).tube.method, 'needle');
+  const old = JSON.parse(JSON.stringify(p));
+  delete old.tube.method;
+  assert.equal(normalizeProject(old).tube.method, 'crochet');
+  p.mode = 'tube';
+  assert.equal(threadAt(p, { threadStep: 0 }).label, 'Okr. 1 — kółko');
+  assert.match(instructionsText(p), /WĘŻYK IGŁĄ/);
+});
